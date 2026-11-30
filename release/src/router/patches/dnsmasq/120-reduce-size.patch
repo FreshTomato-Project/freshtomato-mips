@@ -1,6 +1,6 @@
 --- dnsmasq/src/dnsmasq.h
 +++ dnsmasq/src/dnsmasq.h
-@@ -1563,15 +1563,25 @@
+@@ -1564,15 +1564,25 @@
  #endif
  
  /* log.c */
