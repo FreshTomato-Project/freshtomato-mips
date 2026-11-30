@@ -44,18 +44,22 @@ static void addr_map_init(struct nf_conn *ct, struct addr_map *map)
 	for (dir = 0; dir < IP_CT_DIR_MAX; dir++) {
 		t = &ct->tuplehash[dir].tuple;
 
-		n = sprintf(map->addr[dir].src, "%u.%u.%u.%u",
-			    NIPQUAD(t->src.u3.ip));
+		n = scnprintf(map->addr[dir].src,
+			      sizeof(map->addr[dir].src),
+			      "%u.%u.%u.%u", NIPQUAD(t->src.u3.ip));
 		map->addr[dir].srciplen = n;
-		n += sprintf(map->addr[dir].src + n, ":%u",
-			     ntohs(t->src.u.udp.port));
+		n += scnprintf(map->addr[dir].src + n,
+			       sizeof(map->addr[dir].src) - n,
+			       ":%u", ntohs(t->src.u.udp.port));
 		map->addr[dir].srclen = n;
 
-		n = sprintf(map->addr[dir].dst, "%u.%u.%u.%u",
-			    NIPQUAD(t->dst.u3.ip));
+		n = scnprintf(map->addr[dir].dst,
+			      sizeof(map->addr[dir].dst),
+			      "%u.%u.%u.%u", NIPQUAD(t->dst.u3.ip));
 		map->addr[dir].dstiplen = n;
-		n += sprintf(map->addr[dir].dst + n, ":%u",
-			     ntohs(t->dst.u.udp.port));
+		n += scnprintf(map->addr[dir].dst + n,
+			       sizeof(map->addr[dir].dst) - n,
+			       ":%u", ntohs(t->dst.u.udp.port));
 		map->addr[dir].dstlen = n;
 	}
 }
@@ -160,7 +164,7 @@ static int mangle_content_len(struct sk_buff **pskb,
 			      const char *dptr)
 {
 	unsigned int dataoff, matchoff, matchlen;
-	char buffer[sizeof("65536")];
+	char buffer[sizeof("4294967295")];
 	int bufflen;
 
 	dataoff = ip_hdrlen(*pskb) + sizeof(struct udphdr);
@@ -177,7 +181,8 @@ static int mangle_content_len(struct sk_buff **pskb,
 		if (ct_sip_get_info(ct, dptr, (*pskb)->len - dataoff, &matchoff,
 				    &matchlen, POS_CONTENT) > 0) {
 
-			bufflen = sprintf(buffer, "%u", c_len);
+			bufflen = scnprintf(buffer, sizeof(buffer),
+					   "%u", (unsigned int)c_len);
 			return nf_nat_mangle_udp_packet(pskb, ct, ctinfo,
 							matchoff, matchlen,
 							buffer, bufflen);
@@ -198,7 +203,8 @@ static unsigned int mangle_sdp(struct sk_buff **pskb,
 	dataoff = ip_hdrlen(*pskb) + sizeof(struct udphdr);
 
 	/* Mangle owner and contact info. */
-	bufflen = sprintf(buffer, "%u.%u.%u.%u", NIPQUAD(newip));
+	bufflen = scnprintf(buffer, sizeof(buffer),
+			    "%u.%u.%u.%u", NIPQUAD(newip));
 	if (!mangle_sip_packet(pskb, ctinfo, ct, &dptr, (*pskb)->len - dataoff,
 			       buffer, bufflen, POS_OWNER_IP4))
 		return 0;
@@ -208,7 +214,7 @@ static unsigned int mangle_sdp(struct sk_buff **pskb,
 		return 0;
 
 	/* Mangle media port. */
-	bufflen = sprintf(buffer, "%u", port);
+	bufflen = scnprintf(buffer, sizeof(buffer), "%u", port);
 	if (!mangle_sip_packet(pskb, ctinfo, ct, &dptr, (*pskb)->len - dataoff,
 			       buffer, bufflen, POS_MEDIA))
 		return 0;
