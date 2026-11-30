@@ -204,10 +204,10 @@ sub fixDyn
 	fixDynDep("transmission-remote", "libwolfssl.so.42.2.0");
 	fixDynDep("miniupnpd", "libnfnetlink.so.0.2.0");
 	fixDynDep("tincd", "liblzo2.so.2.0.0");
-	fixDynDep("tincd", "liblz4.so.1.11.0");
+	fixDynDep("tincd", "liblz4.so.1.11.1");
 	fixDynDep("openvpn", "liblzo2.so.2.0.0");
 	fixDynDep("openvpn", "libcap-ng.so.0.0.0");
-	fixDynDep("openvpn", "liblz4.so.1.11.0");
+	fixDynDep("openvpn", "liblz4.so.1.11.1");
 	fixDynDep("openvpn", "libwolfssl.so.42.2.0");
 	fixDynDep("usb_modeswitch", "libusb-1.0.so");
 	fixDynDep("libpcreposix.so.0.0.7", "libpcre.so.1.2.13");
@@ -742,7 +742,7 @@ genSO("${root}/usr/lib/libFLAC.so.14.0.0", "${router}/flac/src/libFLAC/.libs/lib
 genSO("${root}/usr/lib/libogg.so.0", "${router}/libogg/src/.libs/libogg.a", "${stripshared}");
 genSO("${root}/usr/lib/libz.so.1", "${router}/zlib/libz.a", "${stripshared}");
 genSO("${root}/usr/lib/liblzo2.so.2.0.0", "${router}/lzo/src/.libs/liblzo2.a", "${stripshared}");
-genSO("${root}/usr/lib/liblz4.so.1.11.0", "${router}/lz4/lib/liblz4.a", "${stripshared}");
+genSO("${root}/usr/lib/liblz4.so.1.11.1", "${router}/lz4/lib/liblz4.a", "${stripshared}");
 if ($openssldir eq "openssl-3.0") {
 	genSO("${root}/usr/lib/libcurl.so.4.8.0", "${router}/${libcurldir}/staged/usr/lib/libcurl.a", "${stripshared}", "-L${router}/zlib -L${router}/${openssldir} -L${router}/wolfssl/staged/usr/lib");
 }
@@ -774,7 +774,7 @@ genSO("${root}/usr/lib/libe2p.so.2.3", "${router}/e2fsprogs/lib/libe2p.a", "${st
 genSO("${root}/usr/lib/libcom_err.so.2.1", "${router}/e2fsprogs/lib/libcom_err.a", "${stripshared}", "-L${router}/e2fsprogs/lib");
 
 #genSO("${root}/usr/lib/libipset.so.11.1.0", "${router}/ipset/lib/.libs/libipset.a", "${stripshared}"); # (deleted)
-#genSO("${root}/usr/lib/libffi.so.8.5.0", "${router}/libffi/.libs/libffi.a", "${stripshared}"); # (deleted)
+#genSO("${root}/usr/lib/libffi.so.8.5.1", "${router}/libffi/.libs/libffi.a", "${stripshared}"); # (deleted)
 
 # do not add (!): libcap-ng, libzip, libsqlite3, libebtc, libiptc, libxtables, libip4tc, libip6tc, libglib-1, libglib-2, ...
 

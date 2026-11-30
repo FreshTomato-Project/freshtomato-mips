@@ -337,6 +337,7 @@ obj-y				+= $(if $(or $(TCONFIG_BCMARM),$(TCONFIG_BBT),$(TCONFIG_NGINX)),zlib $(
 obj-y				+= $(if $(TCONFIG_DNSSEC),$(if $(TCONFIG_HTTPS),gmp nettle)) dnsmasq
 obj-$(TCONFIG_DNSCRYPT)		+= zlib libsodium dnscrypt
 obj-$(TCONFIG_STUBBY)		+= $(SSL_TARGET) libyaml getdns
+obj-$(TCONFIG_CTRLD)		+= ctrld
 obj-$(TCONFIG_FTP)		+= $(if $(TCONFIG_FTP_SSL),$(SSL_TARGET)) vsftpd
 obj-$(TCONFIG_SDHC)		+= mmc
 obj-$(TCONFIG_L2TP)		+= xl2tpd
@@ -3361,9 +3362,9 @@ lz4:
 		$(MAKE) LN_S="ln -sf" install DESTDIR=$(TOP)/lz4/staged
 
 lz4-install:
-	install -D lz4/lib/liblz4.so.1.11.0 $(INSTALLDIR)/lz4/usr/lib/liblz4.so.1.11.0
-	$(STRIP) $(INSTALLDIR)/lz4/usr/lib/liblz4.so.1.11.0
-	cd $(INSTALLDIR)/lz4/usr/lib && ln -sf liblz4.so.1.11.0 liblz4.so.1 && ln -sf liblz4.so.1.11.0 liblz4.so
+	install -D lz4/lib/liblz4.so.1.11.1 $(INSTALLDIR)/lz4/usr/lib/liblz4.so.1.11.1
+	$(STRIP) $(INSTALLDIR)/lz4/usr/lib/liblz4.so.1.11.1
+	cd $(INSTALLDIR)/lz4/usr/lib && ln -sf liblz4.so.1.11.1 liblz4.so.1 && ln -sf liblz4.so.1.11.1 liblz4.so
 
 lz4-clean:
 	-@$(MAKE) -C lz4 clean
@@ -3525,6 +3526,26 @@ dnscrypt-clean:
 	@rm -f dnscrypt/stamp-h1 dnscrypt/Makefile
 	@rm -rf dnscrypt/src/proxy/.deps
 	$(call unpatch_files,dnscrypt)
+
+# ctrld is built with the host Go toolchain, not the router C toolchain.
+# GOARM=5 is required for compatibility with older Broadcom ARM CPUs.
+CTRLD_GO ?= go
+CTRLD_BINARY := ctrld/ctrld-arm
+
+ctrld:
+	@$(SEP)
+	$(call patch_files,ctrld)
+	cd ctrld && \
+		CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
+		$(CTRLD_GO) build -trimpath -buildvcs=false \
+			-ldflags="-s -w" -o ctrld-arm ./cmd/ctrld
+
+ctrld-install:
+	install -D $(CTRLD_BINARY) $(INSTALLDIR)/ctrld/usr/sbin/ctrld
+
+ctrld-clean:
+	rm -f $(CTRLD_BINARY)
+	$(call unpatch_files,ctrld)
 
 libyaml/stamp-h1:
 	cd libyaml && autoreconf -fsi && \
@@ -4258,9 +4279,9 @@ libffi: libffi/stamp-h1
 
 libffi-install:
 ifeq ($(TCONFIG_IRQBALANCE),y)
-	install -D $(TOP)/libffi/.libs/libffi.so.8.5.0 $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.0
-	$(STRIP) $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.0
-	cd $(INSTALLDIR)/libffi/usr/lib && ln -sf libffi.so.8.5.0 libffi.so.8 && ln -sf libffi.so.8.5.0 libffi.so
+	install -D $(TOP)/libffi/.libs/libffi.so.8.5.1 $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.1
+	$(STRIP) $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.1
+	cd $(INSTALLDIR)/libffi/usr/lib && ln -sf libffi.so.8.5.1 libffi.so.8 && ln -sf libffi.so.8.5.1 libffi.so
 endif
 	@true
 

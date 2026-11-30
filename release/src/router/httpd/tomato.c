@@ -562,6 +562,17 @@ static const nvset_t nvset_list[] = {
 	{ "stubby_log",			V_RANGE(0, 7)			},
 	{ "stubby_custom",		V_TEXT(0, 4096)			},
 #endif
+#ifdef TCONFIG_CTRLD
+	{ "ctrld_proxy",		V_01				},
+	{ "ctrld_priority",		V_RANGE(0, 2)			},
+	{ "ctrld_port",			V_PORT				},
+	{ "ctrld_protocol",		V_LENGTH(3, 4)			},	/* doh, dot, doh3, doq */
+	{ "ctrld_endpoint",		V_LENGTH(1, 255)		},
+	{ "ctrld_bootstrap_ip",		V_LENGTH(0, 45)			},
+	{ "ctrld_ip_stack",		V_LENGTH(2, 5)			},	/* v4, v6, both, split */
+	{ "ctrld_log",			V_LENGTH(4, 5)			},	/* debug, info, warn, error */
+	{ "ctrld_filelog",		V_01				},
+#endif
 
 	/* LAN */
 	{ "lan_ipaddr",			V_IP				},
@@ -742,6 +753,7 @@ static const nvset_t nvset_list[] = {
 	{ "dns_norebind",		V_01				},
 	{ "dns_fwd_local",		V_01				},	/* forward queries for local domain to upstream DNS server */
 	{ "dns_priv_override",		V_01				},	/* override DoH */
+	{ "dns_block_dotq",		V_01				},	/* block forwarded DoT/DoQ in firewall */
 	{ "dnsmasq_debug",		V_01				},
 	{ "dnsmasq_custom",		V_TEXT(0, 4096)			},
 	{ "dnsmasq_q",			V_RANGE(0, 7)			},	/* bitfield quiet bit0=dhcp, 1=dhcp6, 2=ra */
