@@ -1174,6 +1174,16 @@ static int nfattr_to_tcp(struct nfattr *cda[], struct nf_conn *ct)
 	if (!tb[CTA_PROTOINFO_TCP_STATE-1])
 		return -EINVAL;
 
+	if (*(u_int8_t *)NFA_DATA(tb[CTA_PROTOINFO_TCP_STATE-1]) >=
+	    TCP_CONNTRACK_MAX)
+		return -EINVAL;
+
+	if ((tb[CTA_PROTOINFO_TCP_WSCALE_ORIGINAL-1] &&
+	     *(u_int8_t *)NFA_DATA(tb[CTA_PROTOINFO_TCP_WSCALE_ORIGINAL-1]) > 14) ||
+	    (tb[CTA_PROTOINFO_TCP_WSCALE_REPLY-1] &&
+	     *(u_int8_t *)NFA_DATA(tb[CTA_PROTOINFO_TCP_WSCALE_REPLY-1]) > 14))
+		return -EINVAL;
+
 	write_lock_bh(&tcp_lock);
 	ct->proto.tcp.state =
 		*(u_int8_t *)NFA_DATA(tb[CTA_PROTOINFO_TCP_STATE-1]);
