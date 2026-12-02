@@ -685,7 +685,7 @@
 +#endif /* HAVE_IPV6 */
 --- dnsmasq/src/domain-match.c
 +++ dnsmasq/src/domain-match.c
-@@ -456,8 +456,10 @@
+@@ -466,8 +466,10 @@
  
  	if (srv->flags & SERV_ALL_ZEROS)
  	  memset(&addr, 0, sizeof(addr));
@@ -696,7 +696,7 @@
  	
  	if (add_resource_record(header, out_end, &trunc, sizeof(struct dns_header), &p, daemon->local_ttl, NULL, T_AAAA, C_IN, "6", &addr))
  	  anscount++;
-@@ -683,9 +685,12 @@
+@@ -693,9 +695,12 @@
      {
        size_t size;
        
@@ -710,7 +710,7 @@
  	size = sizeof(struct serv_addr4);
        else
  	size = sizeof(struct serv_local);
-@@ -702,8 +707,10 @@
+@@ -712,8 +717,10 @@
        if (flags & SERV_4ADDR)
  	((struct serv_addr4*)serv)->addr = local_addr->addr4;
        
@@ -846,8 +846,8 @@
 +#endif /* HAVE_IPV6 */
  }
  
- static void server_send(struct server *server, int fd,
-@@ -1188,8 +1196,10 @@
+ static int domain_no_rebind(char *domain)
+@@ -1179,8 +1187,10 @@
    daemon->srv_save = NULL;
  
    /* Determine the address of the server replying  so that we can mark that as good */
@@ -858,7 +858,7 @@
    
    header = (struct dns_header *)daemon->packet;
  
-@@ -1629,7 +1639,9 @@
+@@ -1620,7 +1630,9 @@
    struct cmsghdr *cmptr;
    union {
      struct cmsghdr align; /* this ensures alignment */
@@ -868,7 +868,7 @@
  #if defined(HAVE_LINUX_NETWORK)
      char control[CMSG_SPACE(sizeof(struct in_pktinfo))];
  #elif defined(IP_RECVDSTADDR) && defined(HAVE_SOLARIS_NETWORK)
-@@ -1693,6 +1705,7 @@
+@@ -1684,6 +1696,7 @@
        if (source_addr.in.sin_port == 0)
  	return;
      }
@@ -876,7 +876,7 @@
    else
      {
        /* Source-port == 0 is an error, we can't send back to that. */
-@@ -1700,12 +1713,14 @@
+@@ -1691,12 +1704,14 @@
  	return;
        source_addr.in6.sin6_flowinfo = 0;
      }
@@ -891,7 +891,7 @@
        if (family == AF_INET6) 
  	{
  	  for (addr = daemon->interface_addrs; addr; addr = addr->next)
-@@ -1714,6 +1729,7 @@
+@@ -1705,6 +1720,7 @@
  	      break;
  	}
        else
@@ -899,7 +899,7 @@
  	{
  	  struct in_addr netmask;
  	  for (addr = daemon->interface_addrs; addr; addr = addr->next)
-@@ -1783,6 +1799,7 @@
+@@ -1774,6 +1790,7 @@
  	}
  #endif
        
@@ -907,7 +907,7 @@
        if (family == AF_INET6)
  	{
  	  for (cmptr = CMSG_FIRSTHDR(&msg); cmptr; cmptr = CMSG_NXTHDR(&msg, cmptr))
-@@ -1798,6 +1815,7 @@
+@@ -1789,6 +1806,7 @@
  		if_index = p.p->ipi6_ifindex;
  	      }
  	}
@@ -915,7 +915,7 @@
        
        /* enforce available interface configuration */
        
-@@ -2423,9 +2441,11 @@
+@@ -2414,9 +2432,11 @@
      {
        union all_addr local;
  		      
@@ -927,7 +927,7 @@
  	local.addr4 = local_addr->in.sin_addr;
        
        have_mark = get_incoming_mark(&peer_addr, &local, 1, &mark);
-@@ -2437,6 +2457,7 @@
+@@ -2428,6 +2448,7 @@
      {
        struct addrlist *addr;
        
@@ -935,7 +935,7 @@
        if (peer_addr.sa.sa_family == AF_INET6) 
  	{
  	  for (addr = daemon->interface_addrs; addr; addr = addr->next)
-@@ -2445,6 +2466,7 @@
+@@ -2436,6 +2457,7 @@
  	      break;
  	}
        else
@@ -1675,7 +1675,7 @@
  	    else
  	      {
  		char *canon = canonicalise_opt(arg);
-@@ -6162,8 +6201,10 @@
+@@ -6159,8 +6198,10 @@
  	  {
  	    if (tmp->source_addr.sa.sa_family == AF_INET)
  	      tmp->source_addr.in.sin_port = htons(daemon->query_port);
@@ -1686,7 +1686,7 @@
  	  }
      } 
    
-@@ -6224,8 +6265,10 @@
+@@ -6221,8 +6262,10 @@
        for(tmp = daemon->if_addrs; tmp; tmp = tmp->next)
  	if (tmp->addr.sa.sa_family == AF_INET)
  	  tmp->addr.in.sin_port = htons(daemon->port);
@@ -1732,7 +1732,7 @@
  
  int do_doctor(struct dns_header *header, size_t qlen, char *namebuff)
  {
-@@ -796,11 +801,13 @@
+@@ -797,11 +802,13 @@
  	  addrlen = INADDRSZ;
  	  flags |= F_IPV4;
  	}
@@ -1746,7 +1746,7 @@
        else if (qtype != T_CNAME &&
  	       (qtype == T_SRV || qtype == T_PTR || rr_on_list(daemon->cache_rr, qtype) || rr_on_list(daemon->cache_rr, T_ANY)))
  	flags |= F_RR;
-@@ -994,9 +1001,11 @@
+@@ -995,9 +1002,11 @@
  			  private_net(addr.addr4, !option_bool(OPT_LOCAL_REBIND)))
  			return 1;
  		      
@@ -1758,7 +1758,7 @@
  		    }
  
  		  if (flags & (F_IPV4 | F_IPV6))
-@@ -1383,6 +1392,7 @@
+@@ -1384,6 +1393,7 @@
  		if (!baddrp->is6 && is_same_net_prefix(addr, baddrp->addr.addr4, baddrp->prefix))
  		  return 1;
  	    }
@@ -1766,7 +1766,7 @@
  	  else if (qtype == T_AAAA)
  	    {
  	      struct in6_addr addr;
-@@ -1396,6 +1406,7 @@
+@@ -1397,6 +1407,7 @@
  		if (baddrp->is6 && is_same_net6(&addr, &baddrp->addr.addr6, baddrp->prefix))
  		  return 1;
  	    }
@@ -1774,7 +1774,7 @@
  	}
        
        if (!ADD_RDLEN(header, p, qlen, rdlen))
-@@ -1491,12 +1502,14 @@
+@@ -1492,12 +1503,14 @@
    for (; *format; format++)
      switch (*format)
        {
@@ -1789,7 +1789,7 @@
  	
        case '4':
          CHECK_LIMIT(INADDRSZ);
-@@ -1823,6 +1836,7 @@
+@@ -1824,6 +1837,7 @@
  		  while (intr->next && strcmp(intr->intr, intr->next->intr) == 0)
  		    intr = intr->next;
  	      }
@@ -1797,7 +1797,7 @@
  	  else if (is_arpa == F_IPV6)
  	    for (intr = daemon->int_names; intr; intr = intr->next)
  	      {
-@@ -1838,6 +1852,7 @@
+@@ -1839,6 +1853,7 @@
  		  while (intr->next && strcmp(intr->intr, intr->next->intr) == 0)
  		    intr = intr->next;
  	      }
@@ -1805,7 +1805,7 @@
  	  
  	  if (intr)
  	    {
-@@ -1927,7 +1942,11 @@
+@@ -1928,7 +1943,11 @@
  		anscount++;
  	    }
  	  else if (option_bool(OPT_BOGUSPRIV) &&
@@ -1818,7 +1818,7 @@
  		   !lookup_domain(name, F_DOMAINSRV, NULL, NULL))
  	    {
  	      /* if no configured server, not in cache, enabled and private IPV4 address, return NXDOMAIN */
-@@ -1941,9 +1969,16 @@
+@@ -1942,9 +1970,16 @@
        
        for (flag = F_IPV4; flag; flag = (flag == F_IPV4) ? F_IPV6 : 0)
  	{
@@ -1836,7 +1836,7 @@
  	  if (qtype != type && qtype != T_ANY)
  	    continue;
  	  
-@@ -1965,8 +1991,10 @@
+@@ -1966,8 +1992,10 @@
  		for (intr = daemon->int_names; intr; intr = intr->next)
  		  if (hostname_isequal(name, intr->name))
  		    for (addrlist = intr->addr; addrlist; addrlist = addrlist->next)
@@ -1849,7 +1849,7 @@
  			{
  			  localise = 1;
  			  break;
-@@ -1976,15 +2004,19 @@
+@@ -1977,15 +2005,19 @@
  		if (hostname_isequal(name, intr->name))
  		  {
  		    for (addrlist = intr->addr; addrlist; addrlist = addrlist->next)
@@ -1869,7 +1869,7 @@
  			  ans = 1;	
  			  sec_data = 0;
  			  gotit = 1;
-@@ -2352,8 +2384,11 @@
+@@ -2353,8 +2385,11 @@
  	crecp = NULL;
  	while ((crecp = cache_find_by_name(crecp, rec->target, now, F_IPV4 | F_IPV6)))
  	  {
