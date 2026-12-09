@@ -112,6 +112,7 @@ struct nvram_tuple snmp_defaults[] = {
 };
 #endif /* TCONFIG_SNMP */
 
+#ifdef TCONFIG_UPNP
 #define BRIDGE_BLOCK_UPNP(i) \
 	{ "upnp_lan" #i,		""				},
 
@@ -172,6 +173,7 @@ struct nvram_tuple upnp_defaults[] = {
 #endif
 	{ NULL, NULL }
 };
+#endif /* TCONFIG_UPNP */
 
 #ifdef TCONFIG_BCMBSD
 struct nvram_tuple bsd_defaults[] = {
@@ -1023,43 +1025,43 @@ struct nvram_tuple router_defaults[] = {
 /* basic-ddns */
 	{ "ddnsx0",			""				},
 	{ "ddnsx1",			""				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2",			""				},
 	{ "ddnsx3",			""				},
 #endif
 	{ "ddnsx0_ip",			"wan"				},
 	{ "ddnsx1_ip",			"wan"				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_ip",			"wan"				},
 	{ "ddnsx3_ip",			"wan"				},
 #endif
 	{ "ddnsx0_cache",		""				},
 	{ "ddnsx1_cache",		""				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_cache",		""				},
 	{ "ddnsx3_cache",		""				},
 #endif
 	{ "ddnsx0_save",		"1"				},
 	{ "ddnsx1_save",		"1"				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_save",		"1"				},
 	{ "ddnsx3_save",		"1"				},
 #endif
 	{ "ddnsx0_refresh",		"28"				},
 	{ "ddnsx1_refresh",		"28"				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_refresh",		"28"				},
 	{ "ddnsx3_refresh",		"28"				},
 #endif
 	{ "ddnsx0_cktime",		"10"				},
 	{ "ddnsx1_cktime",		"10"				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_cktime",		"10"				},
 	{ "ddnsx3_cktime",		"10"				},
 #endif
 	{ "ddnsx0_opendns",		"0"				},	/* enable opendns as DNS for Dynamic DNS Client 1: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 	{ "ddnsx1_opendns",		"0"				},	/* enable opendns as DNS for Dynamic DNS Client 2: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_opendns",		"0"				},	/* enable opendns as DNS for Dynamic DNS Client 3: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 	{ "ddnsx3_opendns",		"0"				},	/* enable opendns as DNS for Dynamic DNS Client 4: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 #endif
@@ -1254,9 +1256,11 @@ struct nvram_tuple router_defaults[] = {
 	{ "dmz_ra",			"1"				},
 #endif /* TCONFIG_DMZ */
 
+#ifdef TCONFIG_UPNP
 /* forward-upnp */
 	{ "upnp_enable",		"0"				},
 	/* all other upnp_xyz variables, see upnp_defaults */
+#endif
 
 /* qos */
 	{ "qos_enable",			"0"				},

@@ -147,7 +147,9 @@ const aspapi_t aspapi[] = {
 #endif
 	{ "time",			asp_time			},
 	{ "ntp",			asp_ntp			},
+#ifdef TCONFIG_UPNP
 	{ "upnpinfo",			asp_upnpinfo			},
+#endif /* TCONFIG_UPNP */
 	{ "version",			asp_version			},
 	{ "wanstatus",			asp_wanstatus			},
 	{ "wanup",			asp_wanup			},
@@ -267,6 +269,13 @@ const aspapi_t aspapi[] = {
 	WAN_BLOCK_ZEBRA(i) \
 	WAN_BLOCK_EXTRA(i)
 
+#ifdef TCONFIG_UPNP
+ #define UPNP_LAN(i) \
+	{ "upnp_lan" #i,		V_01				},
+#else
+ #define UPNP_LAN(i)
+#endif /* TCONFIG_UPNP */
+
 #define BRIDGE_BLOCK_CORE(i) \
 	{ "lan" #i "_ifname",		V_LENGTH(0, 5)			}, \
 	{ "lan" #i "_ifnames",		V_TEXT(0, 64)			}, \
@@ -278,7 +287,7 @@ const aspapi_t aspapi[] = {
 	{ "dhcpd" #i "_endip",		V_LENGTH(0, 15)			}, \
 	{ "dhcpd" #i "_ostatic",	V_01				}, /* ignore DHCP requests from unknown devices on LANX */ \
 	{ "dhcp" #i "_lease",		V_LENGTH(0, 5)			}, \
-	{ "upnp_lan" #i,		V_01				}, \
+	UPNP_LAN(i) \
 	{ "bwl_lan" #i "_enable",	V_01				}, \
 	{ "bwl_lan" #i "_dlc",		V_RANGE(0, 99999999)		}, \
 	{ "bwl_lan" #i "_ulc",		V_RANGE(0, 99999999)		}, \
@@ -451,43 +460,43 @@ static const nvset_t nvset_list[] = {
 /* basic-ddns */
 	{ "ddnsx0",			V_LENGTH(0, 2048)		},
 	{ "ddnsx1",			V_LENGTH(0, 2048)		},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2",			V_LENGTH(0, 2048)		},
 	{ "ddnsx3",			V_LENGTH(0, 2048)		},
 #endif
 	{ "ddnsx0_cache",		V_LENGTH(0, 1)			},	/* only to clear */
 	{ "ddnsx1_cache",		V_LENGTH(0, 1)			},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_cache",		V_LENGTH(0, 1)			},	/* only to clear */
 	{ "ddnsx3_cache",		V_LENGTH(0, 1)			},
 #endif
 	{ "ddnsx0_ip",			V_LENGTH(0, 32)			},
 	{ "ddnsx1_ip",			V_LENGTH(0, 32)			},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_ip",			V_LENGTH(0, 32)			},
 	{ "ddnsx3_ip",			V_LENGTH(0, 32)			},
 #endif
 	{ "ddnsx0_save",		V_01				},
 	{ "ddnsx1_save",		V_01				},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_save",		V_01				},
 	{ "ddnsx3_save",		V_01				},
 #endif
 	{ "ddnsx0_refresh",		V_RANGE(0, 365)			},
 	{ "ddnsx1_refresh",		V_RANGE(0, 365)			},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_refresh",		V_RANGE(0, 365)			},
 	{ "ddnsx3_refresh",		V_RANGE(0, 365)			},
 #endif
 	{ "ddnsx0_cktime",		V_RANGE(5, 99999)		},
 	{ "ddnsx1_cktime",		V_RANGE(5, 99999)		},
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_cktime",		V_RANGE(5, 99999)		},
 	{ "ddnsx3_cktime",		V_RANGE(5, 99999)		},
 #endif
 	{ "ddnsx0_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 1: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 	{ "ddnsx1_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 2: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
-#if !defined(TCONFIG_NVRAM_32K) && !defined(TCONFIG_OPTIMIZE_SIZE)
+#if DDNS_MAX > 2
 	{ "ddnsx2_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 3: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 	{ "ddnsx3_opendns",		V_RANGE(0, 15)			},	/* enable opendns as DNS for Dynamic DNS Client 4: bit 0 = WAN0, bit 1 = WAN1, bit 2 = WAN2, bit 3 = WAN3 */
 #endif
@@ -1028,6 +1037,7 @@ static const nvset_t nvset_list[] = {
 	{ "dmz_ra",			V_01				},
 #endif /* TCONFIG_DMZ */
 
+#ifdef TCONFIG_UPNP
 /* forward-upnp */
 	{ "upnp_enable",		V_NUM				},
 	{ "upnp_secure",		V_01				},
@@ -1039,6 +1049,7 @@ static const nvset_t nvset_list[] = {
 	{ "upnp_max_port_ext",		V_PORT				},
 	{ "upnp_lan",			V_01				},
 	{ "upnp_custom",		V_TEXT(0, 2048)			},
+#endif /* TCONFIG_UPNP */
 
 /* forward-basic */
 	{ "portforward",		V_LENGTH(0, 4096)		},
@@ -1824,6 +1835,15 @@ void wi_generic(char *url, int len, char *boundary)
 
 static void wi_cgi_bin(char *url, int len, char *boundary)
 {
+	/* Check the query token before reading the raw CGI request body */
+	check_id(url);
+
+	/* The shell wrapper uses this relative path as a command name */
+	if (url[strspn(url, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-")]) {
+		send_error(400, NULL, NULL);
+		exit(1);
+	}
+
 	if (post_buf)
 		free(post_buf);
 
@@ -1979,6 +1999,13 @@ static void wo_nvram(char *url)
 {
 	web_pipecmd("nvram show", WOF_NONE);
 }
+
+#ifdef TCONFIG_TINC
+static void wo_tinc_topology(char *url)
+{
+	web_pipecmd("/usr/sbin/tinc dump topology && echo .", WOF_NONE);
+}
+#endif
 
 static void wo_iptables(char *url)
 {
@@ -2532,6 +2559,9 @@ const struct mime_handler mime_handlers[] = {
 
 	{ "cfe/*.bin",			mime_binary,				0,	wi_generic,		wo_cfe,			1 },
 	{ "nvram/*.txt",		mime_binary,				0,	wi_generic,		wo_nvram,		1 },
+#ifdef TCONFIG_TINC
+	{ "tinc-topology.cgi",		mime_plain,				0,	wi_generic,		wo_tinc_topology,	1 },
+#endif
 	{ "ipt/*.txt",			mime_binary,				0,	wi_generic,		wo_iptables,		1 },
 #ifdef TCONFIG_IPV6
 	{ "ip6t/*.txt",			mime_binary,				0,	wi_generic,		wo_ip6tables,		1 },
@@ -2578,7 +2608,9 @@ const struct mime_handler mime_handlers[] = {
 	{ "ping.cgi",			mime_javascript,			0,	wi_generic,		wo_ping,		1 },
 	{ "trace.cgi",			mime_javascript,			0,	wi_generic,		wo_trace,		1 },
 	{ "upgrade.cgi",		mime_html,				0,	wi_upgrade,		wo_flash,		1 },
+#ifdef TCONFIG_UPNP
 	{ "upnp.cgi",			NULL,					0,	wi_generic,		wo_upnp,		1 },
+#endif /* TCONFIG_UPNP */
 	{ "wakeup.cgi",			NULL,					0,	wi_generic,		wo_wakeup,		1 },
 	{ "wlradio.cgi",		NULL,					0,	wi_generic,		wo_wlradio,		1 },
 	{ "resolve.cgi",		mime_javascript,			0,	wi_generic,		wo_resolve,		1 },

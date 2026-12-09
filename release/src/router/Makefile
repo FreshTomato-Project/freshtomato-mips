@@ -351,7 +351,7 @@ obj-$(TCONFIG_BBT)		+= zlib libevent $(SSL_TARGET) $(LIBCURL_TARGET) $(BT_TARGET
 obj-$(TCONFIG_MEDIA_SERVER)	+= zlib sqlite $(if $(TCONFIG_BCMARM),libiconv) libogg flac libjpeg-turbo libexif libid3tag libvorbis ffmpeg minidlna
 obj-$(TCONFIG_CONNTRACK_TOOL)	+= libmnl libnfnetlink libnetfilter_conntrack libnetfilter_log libnetfilter_queue conntrack-tools
 obj-y				+= $(IPTABLES_TARGET) $(IPROUTE_TARGET) # iptables <- conntrack-tools for ARM!
-obj-y				+= $(IPTABLES_TARGET) miniupnpd # iptables <- conntrack-tools for ARM!
+obj-$(TCONFIG_UPNP)		+= $(IPTABLES_TARGET) miniupnpd # iptables <- conntrack-tools for ARM!
 obj-$(TCONFIG_EBTABLES)		+= ebtables
 obj-$(TCONFIG_NANO)		+= libncurses nano
 obj-$(TCONFIG_ZEBRA)		+= zebra
@@ -3371,6 +3371,7 @@ lz4-clean:
 	@rm -rf lz4/staged
 
 tinc/build:
+	$(call patch_files,tinc)
 	cd tinc && \
 		$(call meson_CrossOptions, meson-cross.txt) && \
 		$(TOP)/meson/meson.py setup build \
@@ -3412,6 +3413,7 @@ tinc-install:
 tinc-clean:
 	@rm -rf tinc/build
 	@rm -f tinc/meson-cross.txt
+	$(call unpatch_files,tinc)
 
 snmp/stamp-h1:
 	$(call patch_files,snmp)
@@ -3528,15 +3530,13 @@ dnscrypt-clean:
 	$(call unpatch_files,dnscrypt)
 
 # ctrld is built with the host Go toolchain, not the router C toolchain.
-# GOARM=5 is required for compatibility with older Broadcom ARM CPUs.
 CTRLD_GO ?= go
 CTRLD_BINARY := ctrld/ctrld-arm
 
 ctrld:
 	@$(SEP)
-	$(call patch_files,ctrld)
 	cd ctrld && \
-		CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=5 \
+		CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7,softfloat \
 		$(CTRLD_GO) build -trimpath -buildvcs=false \
 			-ldflags="-s -w" -o ctrld-arm ./cmd/ctrld
 
@@ -3545,7 +3545,6 @@ ctrld-install:
 
 ctrld-clean:
 	rm -f $(CTRLD_BINARY)
-	$(call unpatch_files,ctrld)
 
 libyaml/stamp-h1:
 	cd libyaml && autoreconf -fsi && \

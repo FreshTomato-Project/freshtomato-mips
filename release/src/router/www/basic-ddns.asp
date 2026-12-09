@@ -342,8 +342,20 @@ function verifyFields(focused, quiet) {
 			}
 		}
 
+		e = E('_f_ddnsx'+i+'_wanip');
+		if (enabled && (e.value == 'failover' || e.value == '@failover')) {
+			if (no_wan_mode) {
+				ferror.set(e, 'Failover requires a WAN.', quiet);
+				ok = 0;
+			}
+			else if (op.c && E('_f_cust'+i).value.indexOf('@IP6') != -1) {
+				ferror.set(e, 'Failover supports IPv4 only.', quiet);
+				ok = 0;
+			}
+		}
+
 		/* external checker + no WAN mode + enabled: handle custom interface */
-		b = (E('_f_ddnsx'+i+'_wanip').value.indexOf('@') != -1) && no_wan_mode && enabled;
+		b = (e.value.indexOf('@') != -1) && e.value != '@failover' && no_wan_mode && enabled;
 		elem.display(E('nsx_'+i+'_custom_if'), b);
 		e = E('_f_ddnsx'+i+'_custom_if');
 		if (b) {
@@ -501,7 +513,10 @@ REMOVE-END */
 		} /* -> if (data[0] != '') */
 		s = s.join('<');
 		fom['ddnsx'+i].value = s;
-		fom['ddnsx'+i+'_cache'].disabled = (!fom['_f_force'+i].checked) && (s == nvram['ddnsx'+i]); /* disable cache if force is not checked _and_ no changes in ddnsxX */
+		/* Keep the cache only if the account and address source are unchanged */
+		fom['ddnsx'+i+'_cache'].disabled = (!fom['_f_force'+i].checked) && (s == nvram['ddnsx'+i])
+			&& (fom['ddnsx'+i+'_ip'].value == eval('ddnsx'+i+'_ip_get'))
+			&& (fom['ddnsx'+i+'_ip'].value.charAt(0) != '@' || fom.ddnsx_custom_if.value == nvram.ddnsx_custom_if);
 
 		fom['_f_force'+i].checked = 0; /* reset */
 		nvram['ddnsx'+i] = s; /* update */
@@ -620,7 +635,7 @@ function init() {
 
 <script>
 	var i, j, v, u, h, s, a, wan;
-	var wanIpSources = [];
+	var wanIpSources = ['failover'];
 
 	for (i = 1; i <= MAXWAN_NUM; ++i)
 		wanIpSources.push('wan'+((i > 1) ? i : ''));
@@ -662,6 +677,8 @@ function init() {
 			wanIpOptions.push(['@'+j, 'External WAN'+(j - 1)+' IP checker']);
 
 		wanIpOptions.push(
+			['failover', 'Use active WAN IPv4 (failover)'],
+			['@failover', 'External active WAN IPv4 checker (failover)'],
 			['0.0.0.0','Offline (0.0.0.0)'],
 			['10.1.1.1','Offline (10.1.1.1)'],
 			['custom','Custom IP Address...']

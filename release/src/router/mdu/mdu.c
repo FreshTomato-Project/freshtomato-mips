@@ -83,6 +83,7 @@ char ifname[16];
 static int mdu_http_force_af = 0;
 static int mdu_addr_cache_cold = 0;
 static int mdu_checking_ip = 0;
+static int mdu_failover = 0;
 char sPrefix[8];
 int error_exitcode = 1;
 int g_argc;
@@ -127,7 +128,7 @@ static const char services6[][2][23] = {
 
 static int mdu_mwan_route_enabled(void)
 {
-	return (ifname[0] != '\0') && (nvram_get_int("mwan_num") > 1);
+	return (ifname[0] != '\0') && (mwan_active_num() > 1);
 }
 
 #if defined(USE_LIBCURL) || defined(TCONFIG_IPV6)
@@ -136,7 +137,7 @@ static int mdu_http_af(void)
 	if (mdu_http_force_af)
 		return mdu_http_force_af;
 
-	if (mdu_mwan_route_enabled())
+	if (mdu_failover || mdu_mwan_route_enabled())
 		return AF_INET;
 
 	return 0;
@@ -186,7 +187,7 @@ static int mdu_ipv6_ddns_allowed(void)
 
 static int mdu_ddns_auto_af(void)
 {
-	if (get_ipv6_service() && mdu_ipv6_ddns_allowed())
+	if (!mdu_failover && get_ipv6_service() && mdu_ipv6_ddns_allowed())
 		return AF_INET6;
 
 	return AF_INET;
@@ -329,20 +330,18 @@ static int mdu_route_conflict(const char *ip)
 /* Returns 1 if pinned, 0 if not required, -1 if routing failed. */
 static int mdu_route_add(const char *ip, mdu_route_t *route)
 {
-	char add_cmd[256], args[160], key[32], ppp_file[64];
+	char add_cmd[256], args[160], key[32];
 	const char *gateway;
 	struct in_addr addr;
-	int n;
+	int n, proto;
 
 	memset(route, 0, sizeof(*route));
 	route->lock_fd = -1;
 	if (!mdu_mwan_route_enabled() || mdu_addr_family(ip, NULL, 0) != AF_INET)
 		return 0;
 
-	n = snprintf(ppp_file, sizeof(ppp_file), "/tmp/ppp/pppd%s", sPrefix);
-	if ((n < 0) || ((size_t)n >= sizeof(ppp_file)))
-		return -1;
-	if (f_exists(ppp_file) || !sPrefix[0]) {
+	proto = sPrefix[0] ? get_wanx_proto(sPrefix) : WP_DISABLED;
+	if (!sPrefix[0] || proto == WP_PPPOE || proto == WP_PPTP || proto == WP_L2TP || proto == WP_PPP3G) {
 		n = snprintf(args, sizeof(args), "dev %s metric 50000 proto 98", ifname);
 	}
 	else {
@@ -358,7 +357,7 @@ static int mdu_route_add(const char *ip, mdu_route_t *route)
 		}
 		if ((inet_pton(AF_INET, gateway, &addr) == 1) && (addr.s_addr != INADDR_ANY))
 			n = snprintf(args, sizeof(args), "via %s dev %s metric 50000 proto 98", gateway, ifname);
-		else if (get_wanx_proto(sPrefix) == WP_LTE)
+		else if (proto == WP_LTE)
 			n = snprintf(args, sizeof(args), "dev %s metric 50000 proto 98", ifname);
 		else {
 			logmsg(LOG_ERR, "%s: no usable gateway for %s on %s", __FUNCTION__, sPrefix, ifname);
@@ -379,8 +378,14 @@ static int mdu_route_add(const char *ip, mdu_route_t *route)
 	n = mdu_route_lock(ip, route);
 	if (n != 0)
 		return n;
-	/* A route from another service is never our property. */
-	if (mdu_route_conflict(ip) != 0) {
+	/* Reclaim an orphaned MDU route under the destination lock */
+	n = mdu_route_conflict(ip);
+	if (n > 0) {
+		snprintf(args, sizeof(args), "ip -4 route flush table main exact %s/32 proto 98", ip);
+		n = (mdu_eval(args, NULL) == 0) ? mdu_route_conflict(ip) : -1;
+	}
+	/* Never replace routes owned by another protocol */
+	if (n != 0) {
 		logmsg(LOG_WARNING, "%s: conflicting/unknown host route to %s", __FUNCTION__, ip);
 		mdu_route_unlock(route);
 		return -1;
@@ -1453,10 +1458,6 @@ static long _http_req(const unsigned int ssl, int static_host, const char *host,
 
 			if (mdu_connect_timeout(sockfd, rp->ai_addr, rp->ai_addrlen, 10) == 0) {
 				logmsg(LOG_DEBUG, "*** %s: connected!", __FUNCTION__);
-				/* del route */
-				if (route_status > 0)
-					mdu_route_del(&ddns_route);
-
 				freeaddrinfo(result);
 				goto connected;
 			}
@@ -1494,6 +1495,8 @@ connected:
 	stop = check_stop();
 	if (stop) {
 		close(sockfd);
+		if (route_status > 0)
+			mdu_route_del(&ddns_route);
 		free(request);
 		error("Force stop.");
 	}
@@ -1515,6 +1518,8 @@ connected:
 	if (!f) {
 		logerr(__FUNCTION__, __LINE__, "error opening");
 		close(sockfd);
+		if (route_status > 0)
+			mdu_route_del(&ddns_route);
 		free(request);
 		return -1;
 	}
@@ -1524,6 +1529,8 @@ connected:
 	if (fwrite(request, 1, i, f) != (size_t)i) {
 		logerr(__FUNCTION__, __LINE__, "error writing");
 		fclose(f);
+		if (route_status > 0)
+			mdu_route_del(&ddns_route);
 		free(request);
 		return -1;
 	}
@@ -1534,6 +1541,8 @@ connected:
 	blob[i >= 0 ? i : 0] = '\0'; /* null-terminate the string */
 
 	fclose(f);
+	if (route_status > 0)
+		mdu_route_del(&ddns_route);
 
 	/* make dump */
 	if ((c = get_dump_name()) != NULL) {
@@ -1681,6 +1690,10 @@ static const char *get_address_checked(int want_af)
 #endif
 	size_t len;
 
+	/* Failover uses one fresh IPv4 checker result per invocation */
+	if (mdu_failover && addr[0])
+		return addr;
+
 #ifdef USE_LIBCURL
 	curl_err_str[0] = '\0';
 #endif
@@ -1706,18 +1719,20 @@ static const char *get_address_checked(int want_af)
 	}
 #endif
 
-	set_addr_cache_name(cache_name, sizeof(cache_name), want_af);
-	if (!f_exists(cache_name))
-		mdu_addr_cache_cold = 1;
+	if (!mdu_failover) {
+		set_addr_cache_name(cache_name, sizeof(cache_name), want_af);
+		if (!f_exists(cache_name))
+			mdu_addr_cache_cold = 1;
 
-	if (read_tmaddr(cache_name, &et, addr, sizeof(addr))) {
-		if ((et > ut) && ((et - ut) <= DDNS_IP_CACHE) && (mdu_addr_family(addr, NULL, 0) == want_af)) {
+		if (read_tmaddr(cache_name, &et, addr, sizeof(addr))) {
+			if ((et > ut) && ((et - ut) <= DDNS_IP_CACHE) && (mdu_addr_family(addr, NULL, 0) == want_af)) {
 #ifdef TCONFIG_IPV6
-			if (saved_ifname[0] != '\0')
-				strlcpy(ifname, saved_ifname, sizeof(ifname));
+				if (saved_ifname[0] != '\0')
+					strlcpy(ifname, saved_ifname, sizeof(ifname));
 #endif
-			logmsg(LOG_DEBUG, "*** %s: OUT using cached address %s from %s (expires in %ld s)", __FUNCTION__, addr, cache_name, (et - ut));
-			return addr;
+				logmsg(LOG_DEBUG, "*** %s: OUT using cached address %s from %s (expires in %ld s)", __FUNCTION__, addr, cache_name, (et - ut));
+				return addr;
+			}
 		}
 	}
 
@@ -1788,17 +1803,20 @@ static const char *get_address_checked(int want_af)
 			/* validate, normalize and keep only the requested family */
 			af = mdu_addr_family(addr, normalized, sizeof(normalized));
 			if (af == want_af) {
-				expire = ut + DDNS_IP_CACHE;
-				snprintf(s, sizeof(s), "%ld,%s", expire, normalized);
-				f_write_string(cache_name, s, 0, 0);
+				if (!mdu_failover) {
+					expire = ut + DDNS_IP_CACHE;
+					snprintf(s, sizeof(s), "%ld,%s", expire, normalized);
+					f_write_string(cache_name, s, 0, 0);
+					logmsg(LOG_DEBUG, "*** %s: detected %s via %s, cached as %s until %ld", __FUNCTION__, normalized, services[service_num][0], s, expire);
+				}
+				else
+					logmsg(LOG_DEBUG, "*** %s: detected %s via %s", __FUNCTION__, normalized, services[service_num][0]);
 
 				strlcpy(addr, normalized, sizeof(addr));
 #ifdef TCONFIG_IPV6
 				if (saved_ifname[0] != '\0')
 					strlcpy(ifname, saved_ifname, sizeof(ifname));
 #endif
-				logmsg(LOG_DEBUG, "*** %s: detected %s via %s, cached as %s until %ld", __FUNCTION__, normalized, services[service_num][0], s, expire);
-
 				return addr;
 			}
 
@@ -1869,6 +1887,9 @@ static const char *get_address4(int required)
 #ifdef TCONFIG_IPV6
 static const char *get_address6(void)
 {
+	if (mdu_failover)
+		error("IPv6 is not supported with MultiWAN failover.");
+
 	if (!get_ipv6_service())
 		error("IPv6 DDNS is disabled.");
 
@@ -2853,10 +2874,8 @@ static void save_cookie(void)
 
 int main(int argc, char *argv[])
 {
-	const char *p, *c;
-	char tmp[16];
-	int mwan_num, wan_unit;
-	unsigned int no_wan_mode = 1;
+	const char *p, *c, *fo;
+	unsigned int mwan_num, wan_unit;
 
 	g_argc = argc;
 	g_argv = argv;
@@ -2890,33 +2909,27 @@ int main(int argc, char *argv[])
 	eval("rm", "-f", MDU_STOP_FN); /* remove stop file on start */
 
 
-	/* addr (@...) is present in the config */
-	if (((c = get_option("addr")) != NULL) && *c == '@') {
-		if (nvram_get_int("mwan_num") > 1) {
-			/* via what WAN check external IP? */
-			snprintf(sPrefix, sizeof(sPrefix), (atoi(c + 1) == 1 ? "wan": "wan%s"), c + 1);
+	/* Bind failover requests and external checkers to the selected WAN */
+	fo = get_option("failover");
+	c = get_option("addr");
+	mdu_failover = (fo != NULL);
+	if (mdu_failover || (c && *c == '@')) {
+		mwan_num = mwan_active_num();
+		wan_unit = mdu_failover ? atoi(fo) : (c[1] ? atoi(c + 1) : 1);
+		if ((mdu_failover || mwan_num) && (wan_unit < 1 || wan_unit > mwan_num))
+			error(M_INVALID_PARAM__S, mdu_failover ? "failover" : "addr");
+		if (mdu_failover || mwan_num > 1) {
+			get_wan_prefix(wan_unit, sPrefix, sizeof(sPrefix));
 			snprintf(ifname, sizeof(ifname), "%s", get_wanface(sPrefix));
-			if ((strcmp(ifname, "none") == 0) || (get_wanx_proto(sPrefix) == WP_DISABLED)) /* in some cases */
-				ifname[0] = '\0';
+			if (!ifname[0] || !strcmp(ifname, "none") || get_wanx_proto(sPrefix) == WP_DISABLED || (mdu_failover && !check_wanup(sPrefix)))
+				error(M_ERROR_GET_IP);
 		}
-		/* check if it's no WAN mode, if so - add custom interface */
-		mwan_num = nvram_get_int("mwan_num");
-		if (mwan_num > MWAN_MAX)
-			mwan_num = MWAN_MAX;
-
-		for (wan_unit = 1; wan_unit <= mwan_num; ++wan_unit) {
-			memset(tmp, 0, sizeof(tmp)); /* reset */
-			get_wan_prefix(wan_unit, tmp, sizeof(tmp));
-			if (get_wanx_proto(tmp) != WP_DISABLED) {
-				logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - false, using default interface: %s", __FUNCTION__, ifname[0] != '\0' ? ifname : get_wanface("wan"));
-				no_wan_mode = 0;
-				break;
-			}
-		}
-		if (no_wan_mode == 1) {
+		if (mwan_num == 0) {
 			logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - true, using custom interface: %s", __FUNCTION__, nvram_safe_get("ddnsx_custom_if"));
 			snprintf(ifname, sizeof(ifname), "%s", nvram_safe_get("ddnsx_custom_if"));
 		}
+		else
+			logmsg(LOG_DEBUG, "*** %s: checking for no WAN mode - false, using default interface: %s", __FUNCTION__, ifname[0] != '\0' ? ifname : get_wanface("wan"));
 	}
 
 	check_cookie();

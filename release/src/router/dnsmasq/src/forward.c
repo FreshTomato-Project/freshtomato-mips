@@ -136,6 +136,18 @@ static void log_query_mysockaddr(unsigned int flags, char *name, union mysockadd
     }
 }
 
+/* Random sockets are connect()ed by random_sock(), the
+   shared sockets for a fixed source address or port are not. */
+ssize_t server_send(struct server *server, int fd,
+		    const void *header, size_t plen)
+{
+  if (server->sfd)
+    return sendto(fd, header, plen, 0,
+		  &server->addr.sa, sa_len(&server->addr));
+
+  return send(fd, header, plen, 0);
+}
+
 static int domain_no_rebind(char *domain)
 {
   struct rebind_domain *rbd;
@@ -527,8 +539,7 @@ static void forward_query(int udpfd, union mysockaddr *udpaddr,
 	  if (option_bool(OPT_CONNTRACK))
 	    set_outgoing_mark(forward, fd);
 #endif
-	  /* fd is connect()ed by random_sock) */
-	  if (retry_send(send(fd, (char *)header, plen, 0)))
+	  if (retry_send(server_send(srv, fd, header, plen)))
 	    continue;
 	  
 	  if (errno == 0)
@@ -1085,7 +1096,7 @@ static void dnssec_validate(struct frec *forward, struct dns_header *header,
 		    set_outgoing_mark(orig, fd);
 #endif
 
-		  while(retry_send(send(fd, (char *)header, nn, 0)));
+		  while(retry_send(server_send(server, fd, header, nn)));
 		  server->queries++;
 #ifdef HAVE_DUMPFILE
 		  dump_packet_udp(DUMP_SEC_QUERY, (void *)header, (size_t)nn, NULL, &server->addr, fd);
@@ -2847,10 +2858,13 @@ static int random_sock(struct server *s)
 	    }
 	}
 
-      if (connect(fd, &s->addr.sa, sa_len(&s->addr)) == -1)
-	connecterr = 1;
-      else if (local_bind(fd, &s->source_addr, s->interface, s->ifindex, 0))
-	return fd;
+      if (local_bind(fd, &s->source_addr, s->interface, s->ifindex, 0))
+	{
+	  if (connect(fd, &s->addr.sa, sa_len(&s->addr)) == -1)
+	    connecterr = 1;
+	  else
+	    return fd;
+	}
 
       /* don't log errors due to running out of available ports, we handle those. */
       if (connecterr || !sockaddr_isnull(&s->source_addr) || errno != EADDRINUSE)
@@ -3332,7 +3346,8 @@ static struct frec *lookup_frec(time_t now, char *target, int class, int rrtype,
 void resend_query(void)
 {
   if (daemon->srv_save)
-    while(retry_send(send(daemon->fd_save, (char *)daemon->packet, daemon->packet_len, 0)));
+    while(retry_send(server_send(daemon->srv_save, daemon->fd_save,
+				 daemon->packet, daemon->packet_len)));
 }
 
 /* A server record is going away, remove references to it */
