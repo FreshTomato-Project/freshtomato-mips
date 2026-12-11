@@ -513,18 +513,22 @@ endif
 
 # Only include the dnscrypt option if is compiled in
 ifneq ($(TCONFIG_DNSCRYPT),y)
-	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp -e "/DNSCRYPT-BEGIN/,/DNSCRYPT-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/tomato.js -e "/DNSCRYPT-BEGIN/,/DNSCRYPT-END/d"
 	sed -i $(INSTALLDIR)/www/about.asp -e "/DNSCRYPT-BEGIN/,/DNSCRYPT-END/d"
 endif
 
 # Only include Control D settings if ctrld is compiled in
 ifneq ($(TCONFIG_CTRLD),y)
-	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp -e "/CTRLD-BEGIN/,/CTRLD-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/tomato.js -e "/CTRLD-BEGIN/,/CTRLD-END/d"
 endif
 
 # Only include the stubby option if is compiled in
 ifneq ($(TCONFIG_STUBBY),y)
-	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp -e "/STUBBY-BEGIN/,/STUBBY-END/d"
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/tomato.css -e "/STUBBY-BEGIN/,/STUBBY-END/d"
+endif
+
+ifeq ($(filter y,$(TCONFIG_DNSCRYPT) $(TCONFIG_STUBBY) $(TCONFIG_CTRLD)),)
+	sed -i $(INSTALLDIR)/www/advanced-dhcpdns.asp $(INSTALLDIR)/www/basic-ddns.asp $(INSTALLDIR)/www/status-data.jsx $(INSTALLDIR)/www/tomato.js -e "/ENCRYPTEDDNS-BEGIN/,/ENCRYPTEDDNS-END/d"
 endif
 
 # Only include the dnssec/stubby (common part) option if one of them is compiled in
@@ -537,6 +541,14 @@ ifneq ($(TCONFIG_IPERF),y)
 	rm -f $(INSTALLDIR)/www/tools-iperf.asp
 	sed -i $(INSTALLDIR)/www/tomato.js -e "/IPERF-BEGIN/,/IPERF-END/d"
 	sed -i $(INSTALLDIR)/www/about.asp -e "/IPERF-BEGIN/,/IPERF-END/d"
+endif
+
+# Only include the advanced Ping page if it is configured in
+ifeq ($(TCONFIG_ADVPING),y)
+	mv $(INSTALLDIR)/www/tools-ping-v2.asp $(INSTALLDIR)/www/tools-ping.asp || true
+else
+	rm -f $(INSTALLDIR)/www/tools-ping-v2.asp
+	sed -i $(INSTALLDIR)/www/tomato.css -e "/ADVPING-BEGIN/,/ADVPING-END/d"
 endif
 
 # Only include Adblock if it is configured in
@@ -778,6 +790,7 @@ endif
 		-e "/SNMP-BEGIN/d"	-e "/SNMP-END/d" \
 		-e "/SDHC-BEGIN/d"	-e "/SDHC-END/d" \
 		-e "/HFS-BEGIN/d"	-e "/HFS-END/d" \
+		-e "/ENCRYPTEDDNS-BEGIN/d" -e "/ENCRYPTEDDNS-END/d" \
 		-e "/DNSCRYPT-BEGIN/d"	-e "/DNSCRYPT-END/d" \
 		-e "/STUBBY-BEGIN/d"	-e "/STUBBY-END/d" \
 		-e "/CTRLD-BEGIN/d"	-e "/CTRLD-END/d" \
@@ -800,6 +813,7 @@ endif
 		-e "/SIZEOPTMORE-BEGIN/d" -e "/SIZEOPTMORE-END/d" \
 		-e "/SIZEOPTMORE-NO-BEGIN/d" -e "/SIZEOPTMORE-NO-END/d" \
 		-e "/IPERF-BEGIN/d"	-e "/IPERF-END/d" \
+		-e "/ADVPING-BEGIN/d"	-e "/ADVPING-END/d" \
 		-e "/ADVTHEMES-BEGIN/d"	-e "/ADVTHEMES-END/d" \
 		-e "/DISCOVERY-BEGIN/d"	-e "/DISCOVERY-END/d" \
 		-e "/MDNS-BEGIN/d"	-e "/MDNS-END/d" \
