@@ -2349,6 +2349,7 @@ pcre-clean:
 
 pcre2/build/Makefile:
 	@rm -rf pcre2/build && mkdir -p pcre2/build
+	$(call patch_files,pcre2)
 	cd pcre2/build && $(call CMAKE_CrossOptions, crosscompiled.cmake) && \
 		cmake -DCMAKE_TOOLCHAIN_FILE=crosscompiled.cmake \
 			-DCMAKE_INSTALL_PREFIX=/usr \
@@ -2378,18 +2379,19 @@ pcre2: pcre2/build/Makefile
 	@$(MAKE) -C pcre2/build DESTDIR=$(TOP)/pcre2/staged install
 
 pcre2-install:
-	install -D pcre2/staged/usr/lib/libpcre2-8.so.0.16.1 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.16.1
-	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.16.1
-	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-8.so.0.16.1 libpcre2-8.so.0 && ln -sf libpcre2-8.so.0.16.1 libpcre2-8.so
+	install -D pcre2/staged/usr/lib/libpcre2-8.so.0.17.0 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.17.0
+	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.17.0
+	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-8.so.0.17.0 libpcre2-8.so.0 && ln -sf libpcre2-8.so.0.17.0 libpcre2-8.so
 ifeq ($(TCONFIG_AIO),y)
-	install -D pcre2/staged/usr/lib/libpcre2-posix.so.3.0.9 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.9
-	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.9
-	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-posix.so.3.0.9 libpcre2-posix.so.3 && ln -sf libpcre2-posix.so.3.0.9 libpcre2-posix.so
+	install -D pcre2/staged/usr/lib/libpcre2-posix.so.3.0.10 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.10
+	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.10
+	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-posix.so.3.0.10 libpcre2-posix.so.3 && ln -sf libpcre2-posix.so.3.0.10 libpcre2-posix.so
 endif
 
 pcre2-clean:
 	@rm -rf pcre2/build
 	@rm -rf pcre2/staged
+	$(call unpatch_files,pcre2)
 
 libxml2/static/Makefile:
 	@rm -rf libxml2/static && mkdir -p libxml2/static
