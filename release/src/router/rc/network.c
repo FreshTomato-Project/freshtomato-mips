@@ -598,19 +598,36 @@ static void stop_emf(char *lan_ifname)
 /* Set initial QoS mode for all et interfaces that are up. */
 void set_et_qos_mode(void)
 {
-	int i, s, qos;
+	int s, qos;
+#ifdef TCONFIG_BCMARM
+	struct if_nameindex *interfaces, *iface;
+#else
+	int i;
+#endif
 	struct ifreq ifr;
 	struct ethtool_drvinfo info;
 
 	if ((s = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 		return;
 
+#ifdef TCONFIG_BCMARM
+	interfaces = if_nameindex();
+	if (!interfaces) {
+		close(s);
+		return;
+	}
+#endif
 	qos = (strcmp(nvram_safe_get("wl_wme"), "off") != 0);
 
+#ifdef TCONFIG_BCMARM
+	for (iface = interfaces; iface->if_index; iface++) {
+		strlcpy(ifr.ifr_name, iface->if_name, sizeof(ifr.ifr_name));
+#else
 	for (i = 1; i <= DEV_NUMIFS; i++) {
 		ifr.ifr_ifindex = i;
 		if (ioctl(s, SIOCGIFNAME, &ifr))
 			continue;
+#endif
 		if (ioctl(s, SIOCGIFHWADDR, &ifr))
 			continue;
 		if (ifr.ifr_hwaddr.sa_family != ARPHRD_ETHER)
@@ -633,6 +650,9 @@ void set_et_qos_mode(void)
 		ioctl(s, SIOCSETCQOS, &ifr);
 	}
 
+#ifdef TCONFIG_BCMARM
+	if_freenameindex(interfaces);
+#endif
 	close(s);
 }
 
@@ -1557,11 +1577,16 @@ void start_lan(void)
 	int vlan0tag = nvram_get_int("vlan0tag");
 #endif
 
-	for (br = 0; br <= BRIDGE_COUNT; br++) {
+	for (br = 0; br < BRIDGE_COUNT; br++) {
 		if ((sfd = socket(AF_INET, SOCK_RAW, IPPROTO_RAW)) < 0)
 			return;
 
 		lan_ifname = strdup(bridge_nvram_get(br, "ifname", tmp, sizeof(tmp)));
+
+		if (!lan_ifname) {
+			close(sfd);
+			return;
+		}
 
 		if (strncmp(lan_ifname, "br", 2) == 0) {
 			logmsg(LOG_DEBUG, "*** %s: setting up the bridge %s", __FUNCTION__, lan_ifname);
@@ -1714,19 +1739,14 @@ void start_lan(void)
 			}
 		}
 		/* --- this shouldn't happen --- */
-		else if (*lan_ifname) {
-			ifconfig(lan_ifname, IFUP, NULL, NULL);
-			wlconf(lan_ifname, -1, -1);
-			free(lan_ifname); /* fix: lan_ifname was leaked in this branch */
-			continue;
-		}
 		else {
+			if (*lan_ifname) {
+				ifconfig(lan_ifname, IFUP, NULL, NULL);
+				wlconf(lan_ifname, -1, -1);
+			}
 			close(sfd);
 			free(lan_ifname);
-#ifdef TCONFIG_IPV6
-			start_ipv6(); /* all work done at function start_lan(), lets call start_ipv6() finally (only once!) */
-#endif
-			return;
+			continue;
 		}
 
 		/* Get current LAN hardware address */
@@ -1778,6 +1798,10 @@ void start_lan(void)
 		free(lan_ifname);
 
 	} /* for-loop brX */
+
+#ifdef TCONFIG_IPV6
+	start_ipv6();
+#endif
 
 	logmsg(LOG_DEBUG, "*** OUT %s: %d", __FUNCTION__, __LINE__);
 }

@@ -1890,11 +1890,11 @@ sqlite: sqlite/Makefile
 
 sqlite-install:
 ifeq ($(or $(TCONFIG_NGINX),$(TCONFIG_MEDIA_SERVER)),y)
-	install -D sqlite/staged/usr/lib/libsqlite3.so.3.54.1 $(INSTALLDIR)/sqlite/usr/lib/libsqlite3.so.3.54.1
-	$(STRIP) $(INSTALLDIR)/sqlite/usr/lib/libsqlite3.so.3.54.1
+	install -D sqlite/staged/usr/lib/libsqlite3.so.3.55.0 $(INSTALLDIR)/sqlite/usr/lib/libsqlite3.so.3.55.0
+	$(STRIP) $(INSTALLDIR)/sqlite/usr/lib/libsqlite3.so.3.55.0
 	cd $(INSTALLDIR)/sqlite/usr/lib/ && \
-		ln -sf libsqlite3.so.3.54.1 libsqlite3.so.0 && \
-		ln -sf libsqlite3.so.3.54.1 libsqlite3.so
+		ln -sf libsqlite3.so.3.55.0 libsqlite3.so.0 && \
+		ln -sf libsqlite3.so.3.55.0 libsqlite3.so
 endif
 	@true
 
@@ -2349,6 +2349,7 @@ pcre-clean:
 
 pcre2/build/Makefile:
 	@rm -rf pcre2/build && mkdir -p pcre2/build
+	$(call patch_files,pcre2)
 	cd pcre2/build && $(call CMAKE_CrossOptions, crosscompiled.cmake) && \
 		cmake -DCMAKE_TOOLCHAIN_FILE=crosscompiled.cmake \
 			-DCMAKE_INSTALL_PREFIX=/usr \
@@ -2378,18 +2379,19 @@ pcre2: pcre2/build/Makefile
 	@$(MAKE) -C pcre2/build DESTDIR=$(TOP)/pcre2/staged install
 
 pcre2-install:
-	install -D pcre2/staged/usr/lib/libpcre2-8.so.0.16.1 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.16.1
-	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.16.1
-	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-8.so.0.16.1 libpcre2-8.so.0 && ln -sf libpcre2-8.so.0.16.1 libpcre2-8.so
+	install -D pcre2/staged/usr/lib/libpcre2-8.so.0.17.0 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.17.0
+	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-8.so.0.17.0
+	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-8.so.0.17.0 libpcre2-8.so.0 && ln -sf libpcre2-8.so.0.17.0 libpcre2-8.so
 ifeq ($(TCONFIG_AIO),y)
-	install -D pcre2/staged/usr/lib/libpcre2-posix.so.3.0.9 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.9
-	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.9
-	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-posix.so.3.0.9 libpcre2-posix.so.3 && ln -sf libpcre2-posix.so.3.0.9 libpcre2-posix.so
+	install -D pcre2/staged/usr/lib/libpcre2-posix.so.3.0.10 $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.10
+	$(STRIP) -s $(INSTALLDIR)/pcre2/usr/lib/libpcre2-posix.so.3.0.10
+	cd $(INSTALLDIR)/pcre2/usr/lib/ && ln -sf libpcre2-posix.so.3.0.10 libpcre2-posix.so.3 && ln -sf libpcre2-posix.so.3.0.10 libpcre2-posix.so
 endif
 
 pcre2-clean:
 	@rm -rf pcre2/build
 	@rm -rf pcre2/staged
+	$(call unpatch_files,pcre2)
 
 libxml2/static/Makefile:
 	@rm -rf libxml2/static && mkdir -p libxml2/static
@@ -3918,8 +3920,8 @@ expat: expat/static/Makefile expat/build/Makefile
 	@$(MAKE) -C expat/build DESTDIR=$(TOP)/expat/staged install
 
 expat-install:
-	install -D expat/build/libexpat.so.1.13.1 $(INSTALLDIR)/expat/usr/lib/libexpat.so.1.13.1
-	cd $(INSTALLDIR)/expat/usr/lib && $(STRIP) libexpat.so.1.13.1 && ln -sf libexpat.so.1.13.1 libexpat.so.1
+	install -D expat/build/libexpat.so.1.14.0 $(INSTALLDIR)/expat/usr/lib/libexpat.so.1.14.0
+	cd $(INSTALLDIR)/expat/usr/lib && $(STRIP) libexpat.so.1.14.0 && ln -sf libexpat.so.1.14.0 libexpat.so.1
 
 expat-clean:
 	@rm -rf expat/static
@@ -4267,6 +4269,7 @@ libffi/stamp-h1:
 	cd libffi && \
 		CFLAGS="-Os -Wall $(EXTRACFLAGS) -ffunction-sections -fdata-sections -fPIC" \
 		LDFLAGS="-Wl,--gc-sections -fPIC" \
+		LIBS="-lpthread" \
 		$(CONFIGURE) --prefix=/usr --libdir=/usr/lib --disable-builddir --disable-docs --disable-multi-os-directory --disable-raw-api --disable-structs --disable-dependency-tracking
 	@touch $@
 
@@ -4278,9 +4281,9 @@ libffi: libffi/stamp-h1
 
 libffi-install:
 ifeq ($(TCONFIG_IRQBALANCE),y)
-	install -D $(TOP)/libffi/.libs/libffi.so.8.5.1 $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.1
-	$(STRIP) $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.1
-	cd $(INSTALLDIR)/libffi/usr/lib && ln -sf libffi.so.8.5.1 libffi.so.8 && ln -sf libffi.so.8.5.1 libffi.so
+	install -D $(TOP)/libffi/.libs/libffi.so.8.5.3 $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.3
+	$(STRIP) $(INSTALLDIR)/libffi/usr/lib/libffi.so.8.5.3
+	cd $(INSTALLDIR)/libffi/usr/lib && ln -sf libffi.so.8.5.3 libffi.so.8 && ln -sf libffi.so.8.5.3 libffi.so
 endif
 	@true
 
