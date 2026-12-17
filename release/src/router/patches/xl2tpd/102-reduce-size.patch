@@ -397,6 +397,15 @@
          free (ipr);
          return NULL;
      }
+@@ -944,7 +950,7 @@ struct iprange *set_range (char *word, c
+ 		}
+ 		if (count < 3) {
+ 			if (strlen(value) >= sizeof(ip_hi)) {
+-				snprintf(filerr, sizeof(filerr), "IP address too long: %s\n", value);
++				my_snprintf(filerr, sizeof(filerr), "IP address too long: %s\n", value);
+ 				free(ipr);
+ 				return NULL;
+ 			}
 @@ -965,7 +971,7 @@ struct iprange *set_range (char *word, c
          hp = gethostbyname (d);
          if (!hp)
