@@ -351,7 +351,7 @@
    if (cache->flags & F_IPV4)
 --- dnsmasq/src/config.h
 +++ dnsmasq/src/config.h
-@@ -152,6 +152,7 @@
+@@ -157,6 +157,7 @@
  
  NO_ID
     Don't report *.bind CHAOS info to clients, forward such requests upstream instead.
@@ -359,8 +359,8 @@
  NO_TFTP
  NO_DHCP
  NO_DHCP6
-@@ -163,8 +164,8 @@
- NO_INOTIFY
+@@ -169,8 +170,8 @@
+ NO_LANDLOCK
  NO_IPSET
     these are available to explicitly disable compile time options which would 
 -   otherwise be enabled automatically or which are enabled  by default 
@@ -370,7 +370,7 @@
     with something like "make COPTS=-DNO_SCRIPT" will do the trick.
  NO_GMP
     Don't use and link against libgmp, Useful if nettle is built with --enable-mini-gmp.
-@@ -320,9 +321,29 @@
+@@ -326,9 +327,29 @@
   
  #endif
  
@@ -400,7 +400,7 @@
  #ifdef NO_TFTP
  #undef HAVE_TFTP
  #endif
-@@ -332,7 +353,7 @@
+@@ -338,7 +359,7 @@
  #undef HAVE_DHCP6
  #endif
  
@@ -409,7 +409,7 @@
  #undef HAVE_DHCP6
  #endif
  
-@@ -407,6 +428,9 @@
+@@ -417,6 +438,9 @@
  #ifdef DNSMASQ_COMPILE_OPTS
  
  static char *compile_opts = 
@@ -459,7 +459,7 @@
  	/* At the end */
 --- dnsmasq/src/dnsmasq.c
 +++ dnsmasq/src/dnsmasq.c
-@@ -2166,9 +2166,11 @@
+@@ -2184,9 +2184,11 @@
  
  	  got_index = 1;
  	  
@@ -492,7 +492,7 @@
  /* Async event queue */
  struct event_desc {
    int event, data, msg_sz;
-@@ -319,7 +319,9 @@
+@@ -321,7 +321,9 @@
  */
  union all_addr {
    struct in_addr addr4;
@@ -502,7 +502,7 @@
    struct {
      union {
        struct crec *cache;
-@@ -461,7 +463,9 @@
+@@ -463,7 +465,9 @@
      struct name_list *next;
    } *names;
    struct in_addr addr;
@@ -512,7 +512,7 @@
    struct host_record *next;
  };
  
-@@ -564,7 +568,9 @@
+@@ -566,7 +570,9 @@
  union mysockaddr {
    struct sockaddr sa;
    struct sockaddr_in in;
@@ -522,7 +522,7 @@
  };
  
  /* bits in flag param to IPv6 callbacks from iface_enumerate() */
-@@ -1049,7 +1055,9 @@
+@@ -1051,7 +1057,9 @@
    char *interface;       /* These two set when domain comes from interface. */
    struct addrlist *al;
    struct in_addr start, end;
@@ -532,7 +532,7 @@
    int is6, indexed, prefixlen;
    struct cond_domain *next;
  }; 
-@@ -1422,7 +1430,9 @@
+@@ -1424,7 +1432,9 @@
  
  /* domain.c */
  char *get_domain(struct in_addr addr);
@@ -542,7 +542,7 @@
  int is_name_synthetic(int flags, char *name, union all_addr *addr);
  int is_rev_synth(int flag, union all_addr *addr, char *name);
  
-@@ -1532,9 +1542,11 @@
+@@ -1534,9 +1544,11 @@
  int netmask_length(struct in_addr mask);
  int is_same_net(struct in_addr a, struct in_addr b, struct in_addr mask);
  int is_same_net_prefix(struct in_addr a, struct in_addr b, int prefix);
@@ -554,7 +554,7 @@
  int retry_send(ssize_t rc);
  void prettyprint_time(char *buf, unsigned int t);
  int prettyprint_addr(union mysockaddr *addr, char *buf);
-@@ -1618,7 +1630,9 @@
+@@ -1620,7 +1632,9 @@
  int label_exception(int index, int family, union all_addr *addr);
  int fix_fd(int fd);
  int tcp_interface(int fd, int af);
@@ -1420,7 +1420,7 @@
        gotone = 1;
 --- dnsmasq/src/option.c
 +++ dnsmasq/src/option.c
-@@ -892,8 +892,10 @@
+@@ -895,8 +895,10 @@
  {
    if (inet_pton(AF_INET, arg, &addr->in.sin_addr) > 0)
      addr->sa.sa_family = AF_INET;
@@ -1431,7 +1431,7 @@
    else
      return _("bad address");
     
-@@ -948,8 +950,10 @@
+@@ -951,8 +953,10 @@
  
    if (inet_pton(AF_INET, arg, &sdetails->addr->in.sin_addr) > 0)
        sdetails->addr_type = AF_INET;
@@ -1442,7 +1442,7 @@
    else 
      {
        /* if the argument is neither an IPv4 not an IPv6 address, it might be a
-@@ -1026,6 +1030,7 @@
+@@ -1029,6 +1033,7 @@
  	  sdetails->source_addr->in.sin_port = htons(sdetails->source_port);
  	  if (inet_pton(AF_INET, sdetails->source, &sdetails->source_addr->in.sin_addr) == 0)
  	    {
@@ -1450,7 +1450,7 @@
  	      if (inet_pton(AF_INET6, sdetails->source, &sdetails->source_addr->in6.sin6_addr) == 1)
  		{
  		  sdetails->source_addr->sa.sa_family = AF_INET6;
-@@ -1036,6 +1041,7 @@
+@@ -1039,6 +1044,7 @@
  		    return _("cannot use IPv4 server address with IPv6 source address");
  		}
  	      else
@@ -1458,7 +1458,7 @@
  		{
  #if defined(SO_BINDTODEVICE)
  		  if (sdetails->interface_opt)
-@@ -1050,6 +1056,7 @@
+@@ -1053,6 +1059,7 @@
  	    }
  	}
      }
@@ -1466,7 +1466,7 @@
    else if (sdetails->addr_type == AF_INET6)
      {
        if (sdetails->scope_id && (sdetails->scope_index = if_nametoindex(sdetails->scope_id)) == 0)
-@@ -1096,6 +1103,7 @@
+@@ -1099,6 +1106,7 @@
  	    }
  	}
      }
@@ -1474,7 +1474,7 @@
    else if (sdetails->addr_type != AF_LOCAL)
      return _("bad address");
    
-@@ -1115,10 +1123,12 @@
+@@ -1118,10 +1126,12 @@
  	memcpy(&sdetails->addr->in.sin_addr,
  		&((struct sockaddr_in *) sdetails->hostinfo->ai_addr)->sin_addr,
  		sizeof(sdetails->addr->in.sin_addr));
@@ -1487,7 +1487,7 @@
  
        /* Iterate to the next available address */
        sdetails->valid = sdetails->hostinfo->ai_next != NULL;
-@@ -1221,6 +1231,7 @@
+@@ -1224,6 +1234,7 @@
    return NULL;
  }
  
@@ -1495,7 +1495,7 @@
  static char *domain_rev6(int from_file, char *server, struct in6_addr *addr6, int size)
  {
    int i, j;
-@@ -1308,6 +1318,7 @@
+@@ -1311,6 +1321,7 @@
    
    return NULL;
  }
@@ -1503,7 +1503,7 @@
  
  static void if_names_add(const char *ifname)
  {
-@@ -2493,8 +2505,10 @@
+@@ -2496,8 +2507,10 @@
  	  unhide_metas(arg);
  	  if (inet_pton(AF_INET, arg, &new->addr.in.sin_addr) > 0)
  	    new->addr.sa.sa_family = AF_INET;
@@ -1514,7 +1514,7 @@
  	  else
  	    {
  	      char *fam = split_chr(arg, '/');
-@@ -2504,8 +2518,10 @@
+@@ -2507,8 +2521,10 @@
  		{
  		  if (strcmp(fam, "4") == 0)
  		    new->addr.sa.sa_family = AF_INET;
@@ -1525,7 +1525,7 @@
  		  else
  		  {
  		    free(new->name);
-@@ -2576,12 +2592,14 @@
+@@ -2579,12 +2595,14 @@
  		subnet->prefixlen = (prefixlen == 0) ? 24 : prefixlen;
  		subnet->flags = ADDRLIST_LITERAL;
  	      }
@@ -1540,7 +1540,7 @@
  	    else 
  	      {
  		struct auth_name_list *name =  opt_malloc(sizeof(struct auth_name_list));
-@@ -2593,8 +2611,10 @@
+@@ -2596,8 +2614,10 @@
  		  {
  		    if (prefixlen == 4)
  		      name->flags &= ~AUTH6;
@@ -1551,7 +1551,7 @@
  		    else
  		      ret_err(gen_err);
  		  }
-@@ -2712,6 +2702,7 @@
+@@ -2715,6 +2705,7 @@
  			      }
  			  }
  		      }
@@ -1559,7 +1559,7 @@
  		    else if (inet_pton(AF_INET6, comma, &new->start6))
  		      {
  			u64 mask, addrpart = addr6part(&new->start6);
-@@ -2754,6 +2775,7 @@
+@@ -2757,6 +2778,7 @@
  			      }
  			  }
  		      }
@@ -1567,7 +1567,7 @@
  		    else
  		      ret_err_free(gen_err, new);
  		  }
-@@ -2771,6 +2793,7 @@
+@@ -2774,6 +2796,7 @@
  			else if (!inet_pton(AF_INET, arg, &new->end))
  			  ret_err_free(gen_err, new);
  		      }
@@ -1575,7 +1575,7 @@
  		    else if (inet_pton(AF_INET6, comma, &new->start6))
  		      {
  			new->is6 = 1;
-@@ -2779,6 +2802,7 @@
+@@ -2782,6 +2805,7 @@
  			else if (!inet_pton(AF_INET6, arg, &new->end6))
  			  ret_err_free(gen_err, new);
  		      }
@@ -1583,7 +1583,7 @@
  		    else if (option == 's')
  		      {
  			/* subnet from interface. */
-@@ -2983,9 +3007,12 @@
+@@ -2986,9 +3010,12 @@
  	    ((comma = split_chr(arg, '/')) && !atoi_check(comma, &prefix)))
  	  ret_err(gen_err);
  
@@ -1597,7 +1597,7 @@
  	  ret_err(gen_err);
  
  	if (!comma)
-@@ -3038,6 +3065,7 @@
+@@ -3041,6 +3068,7 @@
  	    new->addr.in.sin_len = sizeof(new->addr.in);
  #endif
  	  }
@@ -1605,7 +1605,7 @@
  	else if (arg && inet_pton(AF_INET6, arg, &new->addr.in6.sin6_addr) > 0)
  	  {
  	    new->addr.sa.sa_family = AF_INET6;
-@@ -3048,6 +3076,7 @@
+@@ -3051,6 +3079,7 @@
  	    new->addr.in6.sin6_len = sizeof(new->addr.in6);
  #endif
  	  }
@@ -1613,7 +1613,7 @@
  	else
  	  ret_err_free(gen_err, new);
  
-@@ -3130,8 +3159,10 @@
+@@ -3133,8 +3162,10 @@
  	      flags = SERV_ALL_ZEROS | SERV_LITERAL_ADDRESS;
  	    else if (inet_pton(AF_INET, arg, &addr.addr4) > 0)
  	      flags = SERV_4ADDR | SERV_LITERAL_ADDRESS;
@@ -1624,7 +1624,7 @@
  	    else
  	      ret_err(_("Bad address in --address"));
  	  }
-@@ -3195,7 +3226,9 @@
+@@ -3198,7 +3229,9 @@
  	char *string;
  	int size;
  	struct in_addr addr4;
@@ -1634,7 +1634,7 @@
   	
  	unhide_metas(arg);
  	if (!arg)
-@@ -3214,6 +3247,7 @@
+@@ -3217,6 +3250,7 @@
  	   if ((string = domain_rev4(servers_only, comma, &addr4, size)))
  	      ret_err(string);
  	  }
@@ -1642,7 +1642,7 @@
  	else if (inet_pton(AF_INET6, arg, &addr6))
  	  {
  	     if (size == -1)
-@@ -3222,6 +3256,7 @@
+@@ -3225,6 +3259,7 @@
  	     if ((string = domain_rev6(servers_only, comma, &addr6, size)))
  	      ret_err(string);
  	  }
@@ -1650,7 +1650,7 @@
  	else
  	  ret_err(gen_err);
  	
-@@ -4968,8 +5003,10 @@
+@@ -4971,8 +5006,10 @@
  	  {
  	    if (strcmp(comma, "4") == 0)
  	      new->flags &= ~IN6;
@@ -1661,7 +1661,7 @@
  	    else
  	      ret_err_free(gen_err, new);
  	  }
-@@ -5316,11 +5353,13 @@
+@@ -5319,11 +5356,13 @@
  		new->addr = addr.addr4;
  		new->flags |= HR_4;
  	      }
@@ -1675,7 +1675,7 @@
  	    else
  	      {
  		char *canon = canonicalise_opt(arg);
-@@ -6159,8 +6198,10 @@
+@@ -6162,8 +6201,10 @@
  	  {
  	    if (tmp->source_addr.sa.sa_family == AF_INET)
  	      tmp->source_addr.in.sin_port = htons(daemon->query_port);
@@ -1686,7 +1686,7 @@
  	  }
      } 
    
-@@ -6221,8 +6262,10 @@
+@@ -6224,8 +6265,10 @@
        for(tmp = daemon->if_addrs; tmp; tmp = tmp->next)
  	if (tmp->addr.sa.sa_family == AF_INET)
  	  tmp->addr.in.sin_port = htons(daemon->port);
