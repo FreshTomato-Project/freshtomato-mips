@@ -1,3 +1,9 @@
+# Remove only the image being rebuilt so separate E3000 builds can run in either order.
+define PACK_LINKSYS_E
+	@rm -f image/freshtomato-$(1)-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
+	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-$(1)-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,$(2))
+endef
+
 build_all:
 	@echo ""
 	@echo "Building FreshTomato $(branch_rev) $(current_BUILD_USB) $(current_TOMATO_VER)$(beta)$(current_V2) $(current_BUILD_DESC) $(current_BUILD_NAME) with $(TOMATO_PROFILE_NAME) Profile"
@@ -14,9 +20,6 @@ build_all:
 	@rm -f image/freshtomato-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).trx
 	@rm -f image/freshtomato-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
 
-ifeq ($(LINKSYS_E),y)
-	@rm -f image/freshtomato-E??00$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(branch_rev)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
-endif
 ifeq ($(BELKIN),y)
  ifneq ($(NVRAM_SIZE),60)
 	@rm -f image/freshtomato-F7D????-$(branch_rev)$(fn_BUILD_USB)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
@@ -33,9 +36,13 @@ ifeq ($(wildcard include/bcm20xx.h),)
 else
  ifeq ($(LINKSYS_E),y)
 	# Linksys E-series build
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E4200-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,4200)
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E3000-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,61XN)
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E2000-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,32XN)
+ifneq ($(LINKSYS_E3000),only)
+	$(call PACK_LINKSYS_E,E4200,4200)
+	$(call PACK_LINKSYS_E,E2000,32XN)
+endif
+ifneq ($(LINKSYS_E3000),skip)
+	$(call PACK_LINKSYS_E,E3000,61XN)
+endif
  else
   ifeq ($(BELKIN),y)
    ifneq ($(NVRAM_SIZE),60)
