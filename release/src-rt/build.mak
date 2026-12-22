@@ -1,3 +1,9 @@
+# Remove only the image being rebuilt so separate E3000 builds can run in either order.
+define PACK_LINKSYS_E
+	@rm -f image/freshtomato-$(1)-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
+	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-$(1)-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,$(2))
+endef
+
 build_all:
 	@echo ""
 	@echo "Building FreshTomato $(branch_rev) $(current_BUILD_USB) $(current_TOMATO_VER)$(beta)$(current_V2) $(current_BUILD_DESC) $(current_BUILD_NAME) with $(TOMATO_PROFILE_NAME) Profile"
@@ -35,9 +41,6 @@ ifeq ($(WRT54),y)
 	@rm -f image/freshtomato-WR850G-$(branch_rev)$(fn_BUILD_USB)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
  endif
 endif
-ifeq ($(LINKSYS_E),y)
-	@rm -f image/freshtomato-E??????-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
-endif
 ifeq ($(LINKSYS_E_64k),y)
 	@rm -f image/freshtomato-E??????-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
 endif
@@ -73,10 +76,14 @@ endif
 endif
 ifeq ($(LINKSYS_E),y)
 	# Linksys E-series(60k Nvram) images
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E1550-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,1550)
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E4200-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,4200)
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E3000-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,61XN)
-	$(call CREATE_INJECT_MODEL_LINKSYS,freshtomato-E2000-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin,-l,32XN)
+ifneq ($(LINKSYS_E3000),only)
+	$(call PACK_LINKSYS_E,E1550,1550)
+	$(call PACK_LINKSYS_E,E4200,4200)
+	$(call PACK_LINKSYS_E,E2000,32XN)
+endif
+ifneq ($(LINKSYS_E3000),skip)
+	$(call PACK_LINKSYS_E,E3000,61XN)
+endif
 endif
 ifeq ($(LINKSYS_E2500),y)
 	# Linksys E2500(60k Nvram) image
