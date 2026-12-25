@@ -903,7 +903,7 @@ wlconf(char *name)
 	wl_rateset_t rs;
 	unsigned int i;
 	char eaddr[32];
-	int ap, apsta, wds, sta = 0, wet = 0, mac_spoof = 0, wmf = 0;
+	int ap, apsta, wds, sta_mode, sta = 0, wet = 0, mac_spoof = 0, wmf = 0;
 	int radio_pwrsave = 0, rxchain_pwrsave = 0;
 	char country_code[4];
 	char *ba;
@@ -1109,10 +1109,10 @@ wlconf(char *name)
 	/* wlX_mode settings: AP, STA, WET, BSS/IBSS, APSTA */
 	str = nvram_safe_get(strlcat_r(prefix, "mode", tmp, sizeof(tmp)));
 	ap = (!strcmp(str, "") || !strcmp(str, "ap"));
+	sta_mode = !strcmp(str, "sta");
 	apsta = (!strcmp(str, "apsta") ||
-	         ((!strcmp(str, "sta") || !strcmp(str, "wet")) &&
-	          bclist->count > 1));
-	sta = (!strcmp(str, "sta") && bclist->count == 1);
+	         ((sta_mode || !strcmp(str, "wet")) && bclist->count > 1));
+	sta = (sta_mode && bclist->count == 1);
 	wds = !strcmp(str, "wds");
 	wet = !strcmp(str, "wet");
 	mac_spoof = !strcmp(str, "mac_spoof");
@@ -1901,7 +1901,8 @@ wlconf(char *name)
 	/* Security settings for each BSS Configuration */
 	for (i = 0; i < bclist->count; i++) {
 		bsscfg = &bclist->bsscfgs[i];
-		wlconf_security_options(name, bsscfg->prefix, bsscfg->idx, wet | sta);
+		/* In APSTA mode only the primary STA may configure the radio's WPA supplicant. */
+		wlconf_security_options(name, bsscfg->prefix, bsscfg->idx, wet || sta || (sta_mode && bsscfg->idx == 0));
 	}
 
 	/*
