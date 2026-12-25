@@ -10,16 +10,10 @@ FreshTomato-MIPS Changelog
 
 Kernel:
 - kernel: add fix CVE-2026-139281
-- kernel: add fix CVE-2026-139281
-- kernel: fix for CVE-2023-6932
 - kernel: fix for CVE-2023-6932
 - kernel: fix for CVE-2026-31495
-- kernel: fix for CVE-2026-31495
-- kernel: fix for CVE-2026-43037
 - kernel: fix for CVE-2026-43037
 - kernel: fix for CVE-2026-53002
-- kernel: fix for CVE-2026-53002
-- kernel: fix for CVE-2026-74597
 - kernel: fix for CVE-2026-74597
 - SDK (RT): bcmrobo: support custom VLAN IDs on BCM53115
 - SDK5: osl: use the wl 5.110 osl_pubinfo_t layout for RT-N
