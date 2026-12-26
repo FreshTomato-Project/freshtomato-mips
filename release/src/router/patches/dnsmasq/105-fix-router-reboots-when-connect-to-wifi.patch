@@ -4,7 +4,7 @@
    time_t recvtime = now;
  #ifdef HAVE_LINUX_NETWORK
    struct arpreq arp_req;
-+#ifndef HAVE_TOMATO
++#if !defined(HAVE_TOMATO) || defined(TCONFIG_BCMARM)
    struct timeval tv;
 +#endif
    struct in_addr dst_addr;
@@ -14,7 +14,7 @@
      return;
    
  #if defined (HAVE_LINUX_NETWORK)
-+#ifndef HAVE_TOMATO
++#if !defined(HAVE_TOMATO) || defined(TCONFIG_BCMARM)
    if (ioctl(fd, SIOCGSTAMP, &tv) == 0)
      recvtime = tv.tv_sec;
 +#endif

@@ -12,19 +12,20 @@
 
 
 include common.mak
+include patches/series.mk
 
 define patch_files
- find patches/$(1) -maxdepth 1 -type f -name '*.patch' | sort -t '\0' -n | while read FILE; do \
-  ( if patch -p0 -N -s --dry-run < $$FILE 2>/dev/null; then \
-   patch -p0 -N -r - --no-backup-if-mismatch < $$FILE; \
+ printf '%s\n' $(call patch_args,$(call selected_patches,$(1))) | while IFS= read -r FILE; do [ -n "$$FILE" ] || continue; \
+  ( if patch -p0 -N -s --dry-run < "$$FILE" 2>/dev/null; then \
+   patch -p0 -N -r - --no-backup-if-mismatch < "$$FILE"; \
   fi ) \
  done
 endef
 
 define unpatch_files
- find patches/$(1) -maxdepth 1 -type f -name '*.patch' | sort -t '\0' -n -r | while read FILE; do \
-  ( if patch -p0 -Rf --dry-run --silent < $$FILE 2>/dev/null; then \
-   patch -p0 -R -N -E -r - --no-backup-if-mismatch < $$FILE; \
+ printf '%s\n' $(call patch_args,$(call platform_patches,$(1))) | LC_ALL=C sort -r | while IFS= read -r FILE; do [ -n "$$FILE" ] || continue; \
+  ( if patch -p0 -Rf --dry-run --silent < "$$FILE" 2>/dev/null; then \
+   patch -p0 -R -N -E -r - --no-backup-if-mismatch < "$$FILE"; \
   fi ) \
  done
 endef
@@ -192,30 +193,6 @@ FFMPEG_CONFIGURE_PARSERS :=
 FFMPEG_CONFIGURE_DECODERS := $(call FFMPEG_FILTER_CONFIG,enable-decoder,$(FFMPEG_DECODERS))
 FFMPEG_CONFIGURE_PROTOCOLS := $(call FFMPEG_FILTER_CONFIG,enable-protocol,$(FFMPEG_PROTOCOLS))
 
-# wolfssl options
-WOLFSSL_FLAGS := -fomit-frame-pointer -DFP_MAX_BITS=8192
-WOLFSSL_OPTIONS :=
-ifeq ($(TCONFIG_WOLFSSLMIN),y)
- WOLFSSL_FLAGS   += -DUSE_SLOW_SHA -DUSE_SLOW_SHA256 -DUSE_SLOW_SHA512 -DWOLFSSL_AES_NO_UNROLL -DWOLFSSL_AES_SMALL_TABLES -DRSA_LOW_MEM -DCURVE25519_SMALL -DED25519_SMALL -DWOLFSSL_SMALL_CERT_VERIFY
- WOLFSSL_OPTIONS += --enable-opensslextra --enable-stunnel $(if $(TCONFIG_OPENVPN),--enable-openvpn,--disable-poly1305 --disable-chacha --disable-md5 --disable-tls13 $(if $(TCONFIG_BBT),,--disable-sha)) --enable-session-ticket \
-                    --disable-oldtls --enable-aesgcm=small --enable-certgen --enable-fastmath \
-                    --disable-examples --disable-sslv3 --disable-dtls
-else
- WOLFSSL_FLAGS   += -DWOLFSSL_ALT_NAMES
- WOLFSSL_OPTIONS += --enable-opensslextra --enable-opensslall --enable-stunnel $(if $(TCONFIG_OPENVPN),--enable-openvpn,) $(if $(TCONFIG_NGINX),--enable-nginx,) --enable-session-ticket \
-                    --enable-sni --enable-altcertchains --enable-certgen \
-                    --enable-curve25519 --enable-tlsv10 --enable-wpas --enable-fortress --enable-fastmath \
-                    --disable-examples --disable-sslv3
-endif
-ifeq ($(TOMATO_EXPERIMENTAL),1)
- WOLFSSL_OPTIONS += --enable-crypttests --enable-debug
-else
- WOLFSSL_OPTIONS += --disable-crypttests --disable-errorstrings
-endif
-ifeq ($(TCONFIG_BBT),)
- WOLFSSL_OPTIONS += --disable-arc4
-endif
-
 # openssl options
 USE_OPENSSL3 := $(or $(TCONFIG_OPENSSL35),$(TCONFIG_OPENSSL30))
 OPENSSL_OPTIONS := no-tests no-unit-test no-sse2 no-ssl3 no-comp no-gost no-afalgeng no-devcryptoeng no-nextprotoneg no-capieng no-blake2 no-idea no-mdc2 no-ocb no-seed no-whirlpool no-srp no-cms no-ec2m
@@ -296,20 +273,16 @@ obj-$(TCONFIG_IPERF)		+= iperf
 obj-$(TCONFIG_BCMBSD)		+= bsd
 obj-$(TCONFIG_HAVEGED)		+= haveged
 
-ifeq ($(TCONFIG_WOLFSSL),y)
- export SSL_TARGET = wolfssl
+ifeq ($(TCONFIG_OPENSSL35),y)
+ export OPENSSLDIR = openssl-3.5
+else ifeq ($(TCONFIG_OPENSSL30),y)
+ export OPENSSLDIR = openssl-3.0
+else ifeq ($(TCONFIG_OPENSSL11),y)
+ export OPENSSLDIR = openssl-1.1
 else
- ifeq ($(TCONFIG_OPENSSL35),y)
-  export OPENSSLDIR = openssl-3.5
- else ifeq ($(TCONFIG_OPENSSL30),y)
-  export OPENSSLDIR = openssl-3.0
- else ifeq ($(TCONFIG_OPENSSL11),y)
-  export OPENSSLDIR = openssl-1.1
- else
-  export OPENSSLDIR = openssl
- endif
- export SSL_TARGET = $(OPENSSLDIR)
+ export OPENSSLDIR = openssl
 endif
+export SSL_TARGET = $(OPENSSLDIR)
 
 ifneq ($(TCONFIG_HTTPS),)
  obj-y				+= $(SSL_TARGET)
@@ -1128,11 +1101,6 @@ endif
 
 openssl/stamp-h1:
 ifeq ($(TCONFIG_BCMARM),)
-ifeq ($(TCONFIG_KEYGEN),y)
-	@mv patches/openssl/102-tomato-mips-specific.patch patches/openssl/102-tomato-mips-specific.patch.tmp || true
-else
-	@mv patches/openssl/102-tomato-mips-specific.patch.tmp patches/openssl/102-tomato-mips-specific.patch || true
-endif
 	$(call patch_files,openssl)
 endif # !TCONFIG_BCMARM
 
@@ -1198,14 +1166,6 @@ openssl-1.1/stamp-h1: OPENSSL_OPTIONS += no-srtp
 endif
 
 openssl-1.1/stamp-h1:
-ifeq ($(TCONFIG_BCMARM),)
-ifeq ($(TCONFIG_KEYGEN),y)
-	@mv patches/openssl-1.1/104-reduce-size-for-smaller-targets.patch patches/openssl-1.1/104-reduce-size-for-smaller-targets.patch.tmp || true
-else
-	@mv patches/openssl-1.1/104-reduce-size-for-smaller-targets.patch.tmp patches/openssl-1.1/104-reduce-size-for-smaller-targets.patch || true
-endif
-endif # !TCONFIG_BCMARM
-
 	$(call patch_files,openssl-1.1)
 	cd openssl-1.1 && \
 		CC=$(CC:$(CROSS_COMPILE)%=%) \
@@ -1322,35 +1282,6 @@ openssl-3.5-clean:
 	@rm -rf openssl-3.5/staged
 	$(call unpatch_files,openssl-3.5)
 
-wolfssl/stamp-h1:
-	$(call patch_files,wolfssl)
-	cd wolfssl && ./autogen.sh && \
-		CFLAGS="$(if $(TCONFIG_OPTIMIZE_SIZE),-Os,-O3) -Wall $(EXTRACFLAGS) -fPIC $(WOLFSSL_FLAGS) -ffunction-sections -fdata-sections" \
-		LDFLAGS="-Wl,--gc-sections" \
-		$(CONFIGURE) --prefix=/usr --libdir=/usr/lib --enable-static $(WOLFSSL_OPTIONS) $(if $(TCONFIG_BCMARM),,--disable-threadlocal) --disable-dependency-tracking
-	@touch $@
-
-wolfssl: wolfssl/stamp-h1
-	$(SEP)
-	$(MAKE) -C $@
-	$(MAKE) -C $@ DESTDIR=$(TOP)/$@/staged install
-
-wolfssl-install:
-	install -D wolfssl/src/.libs/libwolfssl.so.42.2.0 $(INSTALLDIR)/wolfssl/usr/lib/libwolfssl.so.42.2.0
-	$(STRIP) $(INSTALLDIR)/wolfssl/usr/lib/libwolfssl.so.42.2.0
-	cd $(INSTALLDIR)/wolfssl/usr/lib && ln -sf libwolfssl.so.42.2.0 libwolfssl.so.42 && ln -sf libwolfssl.so.42.2.0 libwolfssl.so
-	# && ln -sf libwolfssl.so.42.2.0 libcyassl.so
-ifeq ($(TOMATO_EXPERIMENTAL),1)
-	install -D wolfssl/wolfcrypt/benchmark/.libs/benchmark $(INSTALLDIR)/wolfssl/usr/sbin/benchmark
-	$(STRIP) $(INSTALLDIR)/wolfssl/usr/sbin/benchmark
-endif
-
-wolfssl-clean:
-	-@$(MAKE) -C wolfssl clean
-	@rm -f wolfssl/stamp-h1
-	@rm -rf wolfssl/staged
-	$(call unpatch_files,wolfssl)
-
 bridge/Makefile:
 	cd bridge && autoreconf -fsi && \
 		CFLAGS="-Os -Wall $(EXTRACFLAGS) -ffunction-sections -fdata-sections" \
@@ -1414,7 +1345,7 @@ dnsmasq:
 	@$(SEP)
 	$(call patch_files,dnsmasq)
 	$(MAKE) -C dnsmasq $(PARALLEL_BUILD) \
-	COPTS="-DHAVE_BROKEN_RTC -DHAVE_TOMATO -DNO_ID -DNO_GMP -DUSE_IPSET $(if $(TCONFIG_OPTIMIZE_SIZE_MORE),-DNO_LOOP,) $(if $(TCONFIG_BCMARM),,-DNO_INOTIFY -DNO_DUMPFILE) \
+	COPTS="-DHAVE_BROKEN_RTC -DHAVE_TOMATO $(if $(filter y,$(TCONFIG_BCMARM)),-DTCONFIG_BCMARM) -DNO_ID -DNO_GMP -DUSE_IPSET $(if $(TCONFIG_OPTIMIZE_SIZE_MORE),-DNO_LOOP,) $(if $(TCONFIG_BCMARM),,-DNO_INOTIFY -DNO_DUMPFILE) \
 		$(if $(TCONFIG_USB_EXTRAS),,-DNO_TFTP -DNO_SCRIPT -DNO_AUTH -DNO_INOTIFY) \
 		$(if $(TCONFIG_DNSSEC),$(if $(TCONFIG_HTTPS),-I$(TOP)/nettle/include -I$(TOP)/gmp -DHAVE_DNSSEC -DHAVE_DNSSEC_STATIC -DNO_GOST)) \
 		$(if $(TCONFIG_IPV6),-DUSE_IPV6,-DNO_IPV6)" \
@@ -2248,11 +2179,6 @@ igs$(BCMEX)-clean:
 	-@$(MAKE) -C $(if $(TCONFIG_BCMARM),,$(SRCBASE)/)emf$(BCMEX)/igsconf clean
 
 ebtables/stamp-h1: dummy
-ifeq ($(TCONFIG_IPV6),y)
-	mv patches/ebtables/104-do-not-build-ipv6-extension.patch patches/ebtables/104-do-not-build-ipv6-extension.patch.tmp || true
-else
-	mv patches/ebtables/104-do-not-build-ipv6-extension.patch.tmp patches/ebtables/104-do-not-build-ipv6-extension.patch || true
-endif
 	$(call patch_files,ebtables)
 	cd ebtables && ./autogen.sh && \
 		$(CONFIGURE) --prefix=/usr --bindir=/usr/sbin --sysconfdir=/etc --libdir=/usr/lib \
@@ -2798,8 +2724,8 @@ nginx/stamp-h1:
 	cd nginx && \
 		./configure --crossbuild=Linux::$(ARCH) \
 			--with-cc="$(CC)" \
-			--with-cc-opt="-Os -Wall $(EXTRACFLAGS) $(GCC_CMODE) -D_GNU_SOURCE -I$(TOP)/$(PCRE_TARGET)/staged/usr/include -I$(TOP)/zlib $(if $(TCONFIG_WOLFSSL),,-I$(TOP)/$(OPENSSLDIR)/include)" \
-			--with-ld-opt="-L$(TOP)/$(PCRE_TARGET)/staged/usr/lib -L$(TOP)/zlib/staged/usr/lib $(if $(TCONFIG_WOLFSSL),-L$(TOP)/wolfssl/staged/usr/lib,-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib)" \
+			--with-cc-opt="-Os -Wall $(EXTRACFLAGS) $(GCC_CMODE) -D_GNU_SOURCE -I$(TOP)/$(PCRE_TARGET)/staged/usr/include -I$(TOP)/zlib -I$(TOP)/$(OPENSSLDIR)/include" \
+			--with-ld-opt="-L$(TOP)/$(PCRE_TARGET)/staged/usr/lib -L$(TOP)/zlib/staged/usr/lib -L$(TOP)/$(OPENSSLDIR)/staged/usr/lib" \
 			--prefix=/usr \
 			--sbin-path=/usr/sbin \
 			--conf-path=/etc/nginx/nginx.conf \
@@ -2825,7 +2751,6 @@ nginx/stamp-h1:
 			--without-http_browser_module \
 			--without-http_userid_module \
 			--without-http_memcached_module \
-			$(if $(TCONFIG_WOLFSSL),--with-wolfssl=$(TOP)/wolfssl/staged/usr,) \
 			$(if $(TCONFIG_BCMARM),,--with-libatomic=$(TOP)/libatomic_ops) \
 			$(if $(TCONFIG_IPV6),--with-ipv6,)
 	@touch $@
@@ -2833,7 +2758,7 @@ nginx/stamp-h1:
 nginx: nginx/stamp-h1
 	@$(SEP)
 	@$(MAKE) -C $@ CFLAGS="-Os -Wall $(EXTRACFLAGS) $(GCC_CMODE) -D_GNU_SOURCE -I$(TOP)/zlib -I$(TOP)/$(PCRE_TARGET)/staged/usr/include \
-		$(if $(TCONFIG_WOLFSSL),-I$(TOP)/wolfssl,-I$(TOP)/$(OPENSSLDIR)/include)" $(PARALLEL_BUILD)
+		-I$(TOP)/$(OPENSSLDIR)/include" $(PARALLEL_BUILD)
 
 nginx-install:
 	install -D nginx/objs/nginx $(INSTALLDIR)/nginx/usr/sbin/nginx && chmod 0755 $(INSTALLDIR)/nginx/usr/sbin/nginx
@@ -3039,14 +2964,11 @@ openvpn-2.5/Makefile:
 	cd openvpn-2.5 && autoreconf -fsi && \
 		OPENSSL_CFLAGS="-I$(TOP)/$(OPENSSLDIR)/staged/usr/include" \
 		OPENSSL_LIBS="-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib -lcrypto -lssl" \
-		WOLFSSL_CFLAGS="-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl" \
-		WOLFSSL_INCLUDEDIR="-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl" \
-		WOLFSSL_LIBS="-L$(TOP)/wolfssl/staged/usr/lib -lwolfssl" \
 		CFLAGS="$(if $(TCONFIG_BCMARM),-O2,$(CFLAG_OPTIMIZE)) -Wall $(EXTRACFLAGS) -ffunction-sections -fdata-sections" \
-		LDFLAGS="$(if $(TCONFIG_WOLFSSL),-L$(TOP)/wolfssl/staged/usr/lib,-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib) -lpthread -ldl -Wl,--gc-sections" \
-		CPPFLAGS="$(if $(TCONFIG_WOLFSSL),-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl,-I$(TOP)/$(OPENSSLDIR)/staged/usr/include)" \
+		LDFLAGS="-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib -lpthread -ldl -Wl,--gc-sections" \
+		CPPFLAGS="-I$(TOP)/$(OPENSSLDIR)/staged/usr/include" \
 		PLUGINDIR="/lib" IPROUTE="/usr/sbin/ip" \
-		$(CONFIGURE) --prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib $(if $(TCONFIG_WOLFSSL),--with-crypto-library=wolfssl,--with-crypto-library=openssl --with-openssl-engine=no) \
+		$(CONFIGURE) --prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib --with-crypto-library=openssl --with-openssl-engine=no \
 			$(if $(TOMATO_EXPERIMENTAL),,--disable-debug) --disable-plugin-auth-pam --disable-plugin-down-root --disable-pf --disable-unit-tests --disable-dependency-tracking \
 			$(if $(or $(TCONFIG_BCMARM),$(TCONFIG_AIO)),--enable-management,--disable-management) --enable-comp-stub \
 			--enable-iproute2 ac_cv_lib_resolv_gethostbyname=no \
@@ -3072,16 +2994,13 @@ openvpn/Makefile:
 	cd openvpn && autoreconf -fsi && \
 		OPENSSL_CFLAGS="-I$(TOP)/$(OPENSSLDIR)/staged/usr/include" \
 		OPENSSL_LIBS="-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib -lcrypto -lssl" \
-		WOLFSSL_CFLAGS="-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl" \
-		WOLFSSL_INCLUDEDIR="-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl" \
-		WOLFSSL_LIBS="-L$(TOP)/wolfssl/staged/usr/lib -lwolfssl" \
 		LIBCAPNG_CFLAGS="-I$(TOP)/libcap-ng/src" \
 		LIBCAPNG_LIBS="-L$(TOP)/libcap-ng/src/.libs -lcap-ng" \
 		CFLAGS="$(if $(TCONFIG_BCMARM),-O2,$(CFLAG_OPTIMIZE)) -Wall $(EXTRACFLAGS) -ffunction-sections -fdata-sections $(if $(TCONFIG_BCMARM),-I$(TOP)/libcap-ng/src,)" \
-		LDFLAGS="$(if $(TCONFIG_WOLFSSL),-L$(TOP)/wolfssl/staged/usr/lib,-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib) -lpthread -ldl -Wl,--gc-sections" \
-		CPPFLAGS="$(if $(TCONFIG_WOLFSSL),-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl,-I$(TOP)/$(OPENSSLDIR)/staged/usr/include)" \
+		LDFLAGS="-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib -lpthread -ldl -Wl,--gc-sections" \
+		CPPFLAGS="-I$(TOP)/$(OPENSSLDIR)/staged/usr/include" \
 		PLUGINDIR="/lib" IPROUTE="/usr/sbin/ip" \
-		$(CONFIGURE) --prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib $(if $(TCONFIG_WOLFSSL),--with-crypto-library=wolfssl,--with-crypto-library=openssl --with-openssl-engine=no) \
+		$(CONFIGURE) --prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib --with-crypto-library=openssl --with-openssl-engine=no \
 			--disable-selinux --disable-systemd --disable-pkcs11 --disable-dco \
 			$(if $(TOMATO_EXPERIMENTAL),,--disable-debug) --disable-plugin-auth-pam --disable-plugin-down-root --disable-unit-tests --disable-dependency-tracking \
 			$(if $(or $(TCONFIG_BCMARM),$(TCONFIG_AIO)),--enable-management,--disable-management) --enable-comp-stub \
@@ -3131,12 +3050,12 @@ $(LIBCURL_TARGET)/stamp-h1:
 	cd $(LIBCURL_TARGET) && autoreconf -fsi && \
 		CFLAGS="-Os -Wall $(EXTRACXXFLAGS) $(GCC_CMODE) -ffunction-sections -fdata-sections -fPIC" \
 		CPPFLAGS="-Os -Wall $(EXTRACFLAGS) $(GCC_CMODE) -ffunction-sections -fdata-sections -fPIC \
-			$(if $(TCONFIG_WOLFSSL),-I$(TOP)/wolfssl/staged/usr/include -I$(TOP)/wolfssl/staged/usr/include/wolfssl,-I$(TOP)/$(OPENSSLDIR)/staged/usr/include)" \
-		LDFLAGS="-Wl,--gc-sections -fPIC $(if $(TCONFIG_WOLFSSL),-Wl$(comma)-rpath$(comma)$(TOP)/wolfssl/staged/usr/lib,-L$(TOP)/$(OPENSSLDIR)/staged/usr/lib)" \
+			-I$(TOP)/$(OPENSSLDIR)/staged/usr/include" \
+		LDFLAGS="-Wl,--gc-sections -fPIC -L$(TOP)/$(OPENSSLDIR)/staged/usr/lib" \
 		LIBS="-lpthread" \
 		$(CONFIGURE) --prefix=/usr --bindir=/usr/sbin --libdir=/usr/lib \
 			--enable-shared --enable-static --enable-cookies --enable-file --enable-ftp --enable-http --enable-tftp $(if $(TCONFIG_IPV6),--enable-ipv6,--disable-ipv6) \
-			--with-zlib=$(TOP)/zlib/staged/usr $(if $(TCONFIG_WOLFSSL),--with-wolfssl=$(TOP)/wolfssl/staged/usr,--with-openssl=$(TOP)/$(OPENSSLDIR)/staged/usr $(if $(TCONFIG_STUBBY),--with-ca-fallback)) \
+			--with-zlib=$(TOP)/zlib/staged/usr --with-openssl=$(TOP)/$(OPENSSLDIR)/staged/usr $(if $(TCONFIG_STUBBY),--with-ca-fallback) \
 			--disable-dict --disable-debug --disable-gopher --disable-pthreads --disable-threaded-resolver --disable-progress-meter --disable-dateparse --disable-dnsshuffle \
 			--disable-ldap --disable-manual --disable-telnet --disable-verbose --disable-doh --disable-mime --disable-netrc --disable-socketpair --disable-headers-api \
 			--without-gnutls --without-libidn2 --without-libpsl $(if $(TCONFIG_BCMARM),,--disable-tls-srp) --without-ngtcp2 --without-nghttp3 --without-quiche --without-msh3 \
