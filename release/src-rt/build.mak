@@ -17,11 +17,7 @@ build_all:
 
 	@echo "\033[41;1m   Creating image \033[0m\033]2;Creating image\007"
 
-	@rm -f image/freshtomato-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).trx
-	@rm -f image/freshtomato-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
-
-	$(eval current_BUILD_FN := $(if $(BUILD_FN),-$(BUILD_FN)))
-
+# WNR3500L v2 shares the generic 32K filenames but must only publish a CHK.
 ifeq ($(WNR3500LV2),1)
 	@echo "Creating Firmware for Netgear WNR3500L v2 ..."
 	mipsel-uclibc-objcopy -O binary -g $(LINUXDIR)/vmlinux image/vmlinux.bin
@@ -31,8 +27,12 @@ ifeq ($(WNR3500LV2),1)
 	cd image && $(WNRTOOL)/packet -k freshtomato-wnr3500lv2.trx -f rootfs -b $(BOARD_FILE) -ok kernel_image -oall kernel_rootfs_image -or rootfs_image -i $(fw_cfg_file) && rm -f rootfs && \
 	cp kernel_rootfs_image.chk $(SAN_IMAGE)
 	@echo "Cleanup ..."
-	rm -f image/*image.chk image/*.trx
-endif
+	rm -f image/kernel_rootfs_image.chk image/freshtomato-wnr3500lv2.trx
+else
+	@rm -f image/freshtomato-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).trx
+	@rm -f image/freshtomato-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).bin
+
+	$(eval current_BUILD_FN := $(if $(BUILD_FN),-$(BUILD_FN)))
 
 ifeq ($(WRT54),y)
  ifneq ($(MIPS32),r2)
@@ -153,6 +153,7 @@ else
 	$(call CREATE_INJECT_MODEL_GEN,freshtomato$(current_BUILD_FN)-$(branch_rev)$(fn_BUILD_USB)$(fn_NVRAM_SIZE)-$(current_TOMATO_VER)$(beta)$(current_V2)-$(current_BUILD_DESC).trx)
  endif
 endif
+endif # WNR3500LV2
 
 netgear-check:
 	$(eval FSIZE = $(shell stat -c %s $(NG_FNAME)))
