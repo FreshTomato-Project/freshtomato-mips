@@ -6,6 +6,9 @@ Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
 | I want to… | Tool |
 | --- | --- |
 | Check a new or renamed `TCONFIG_*` symbol | [check-platform-symbols.py](ci/check-platform-symbols.py) |
+| Compare ARM and MIPS | [compare-platforms.py](ci/compare-platforms.py) |
+| Check BEGIN/END blocks | [check-blocks.py](ci/check-blocks.py) |
+| Check GUI JavaScript | [check-www.js](ci/check-www.js) |
 | Check shell syntax | [check-shell.py](ci/check-shell.py) |
 | Find unknown router symbols | [check-symbol-usage.py](ci/check-symbol-usage.py) |
 | Check package selection rules | [check-patch-policy.py](ci/check-patch-policy.py) |
@@ -29,6 +32,73 @@ defaults and descriptions yourself.
 For package tools, use the directory name under `router/patches/`. Start with
 **unpatched package sources** and stop any build using that tree. The tools
 work on temporary copies. A previous build may have applied the patches already.
+
+### Compare ARM and MIPS
+
+From the ARM repository, point the script at the MIPS checkout (or vice versa).
+
+```sh
+python3 tools/ci/compare-platforms.py ../freshtomato-mips
+python3 tools/ci/compare-platforms.py ../freshtomato-mips --strict
+```
+
+The report compares the two local HEAD commits without fetching or writing
+files. Check the printed commit IDs first. Staged and uncommitted changes
+are ignored. Git file modes and object IDs are compared for router/patches
+(including series.mk), router/PLATFORM-SYMBOLS.md, .github/workflows and
+tools, except the MIPS toolchain in tools/brcm and its tools/README.TXT.
+Differences are informational unless you select `--strict`.
+
+In Actions, run **FreshTomato ARM and MIPS comparison** from either
+repository. It compares the selected revision with the other platform's
+main development branch. Select mips-RT-AC in the MIPS repository to compare
+that branch with arm-master. The daily report runs from ARM at 04:17 UTC.
+Review differences before porting changes. Shared patches can target
+different upstream source revisions.
+
+### Check BEGIN/END blocks
+
+```sh
+python3 tools/ci/check-blocks.py
+python3 tools/ci/check-blocks.py --strict
+```
+
+The checker reads source files and Makefiles in `router/www` and
+`router/others`. It reports missing, crossed and repeated nested markers.
+Keep each marker on its own line. GNU sed does not match the end of a
+range on the line where it starts.
+
+Warnings identify blocks with no matching deletion range and rules whose
+target lacks the block. Removing just the marker lines leaves the contents
+in place. Check the target file, including its installed name, before
+removing a rule. The checker recognizes the current literal sed ranges,
+wildcard loops and installation aliases. It does not evaluate Make
+conditionals or prove that a rule runs in every intended profile.
+
+CI fails on structural errors. Use `--strict` to fail on warnings too.
+Run the GUI and shell syntax checks after changing filters.
+
+### Check GUI JavaScript
+
+```sh
+node tools/ci/check-www.js
+```
+
+Use Node.js 22 or newer, GNU Make, GNU sed and standard Linux build tools.
+Run only in a trusted checkout. The checker runs the top-level `router/www`
+install filters and comment removal on temporary copies. It stops before
+minification. The small and full profiles and the extra SDK 7.14 or RT-AC
+profile exercise different branches of the Makefile. They are synthetic
+configurations, not a complete set of firmware targets.
+
+Node parses the installed JS and JSX files and inline scripts in ASP,
+HTML and SVG pages without executing the GUI. A diagnostic such as
+`small/basic-network.asp:42` refers to line 42 **after filtering**.
+Check the surrounding feature markers in the original file.
+
+ASP calls use placeholders. This check cannot verify generated values,
+inline event attributes, browser compatibility or runtime behavior.
+Test the affected pages on the router as well.
 
 ### Check shell syntax
 
