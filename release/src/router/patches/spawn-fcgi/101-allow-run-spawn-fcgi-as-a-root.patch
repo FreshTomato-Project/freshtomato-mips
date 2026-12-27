@@ -1,6 +1,6 @@
 --- spawn-fcgi/src/spawn-fcgi.c
 +++ spawn-fcgi/src/spawn-fcgi.c
-@@ -385,11 +385,11 @@ static int find_user_group(const char *u
+@@ -379,11 +379,11 @@ static int find_user_group(const char *u
  			}
  			my_uid = my_pwd->pw_uid;
  
@@ -14,7 +14,7 @@
  			if (username) *username = user;
  		} else {
  			my_pwd = getpwuid(my_uid);
-@@ -407,19 +407,19 @@ static int find_user_group(const char *u
+@@ -401,19 +401,19 @@ static int find_user_group(const char *u
  			}
  			my_gid = my_grp->gr_gid;
  
