@@ -1,0 +1,178 @@
+# FreshTomato tools
+
+Run these commands from the **repository root** on a Linux host with Python 3,
+Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
+
+| I want to… | Tool |
+| --- | --- |
+| Check a new or renamed `TCONFIG_*` symbol | [check-platform-symbols.py](ci/check-platform-symbols.py) |
+| Find unknown router symbols | [check-symbol-usage.py](ci/check-symbol-usage.py) |
+| Check package selection rules | [check-patch-policy.py](ci/check-patch-policy.py) |
+| Test a package patch series | [check-patches.py](ci/check-patches.py) |
+| Update patches after importing new sources | [refresh-patches.py](refresh-patches.py) |
+| Copy a patch-only commit between ARM and MIPS | [port-patches.py](port-patches.py) |
+
+## Run the checks locally
+
+```sh
+python3 tools/ci/check-platform-symbols.py
+python3 tools/ci/check-patches.py dnsmasq
+python3 tools/ci/check-patches.py busybox samba3 openssl
+```
+
+The symbol check expects each name exactly once in `router/config/config.in`,
+`router/config_base` and the shared catalogue in `router/PLATFORM-SYMBOLS.md`.
+A count of zero means a missing entry. The check compares names only, so review
+defaults and descriptions yourself.
+
+For package tools, use the directory name under `router/patches/`. Start with
+**unpatched package sources** and stop any build using that tree. The tools
+work on temporary copies. A previous build may have applied the patches already.
+
+### Find unknown router symbols
+
+```sh
+python3 tools/ci/check-symbol-usage.py
+python3 tools/ci/check-symbol-usage.py --strict
+```
+
+Compare literal `TCONFIG_*` names in preprocessor conditions and Make
+references with `router/config/config.in`. The scan covers the top-level
+Makefile and common.mak, router Makefile, patches/series.mk, rc, httpd,
+shared, www, mdu and openvpn_plugin_auth_nvram. In package patches it
+checks added lines only. Locations refer to the patch file itself.
+
+The default report also appears in the FreshTomato checks job summary.
+Use `--strict` to fail on unknown names. Check suggested spellings against
+the intended feature before editing. A symbol supplied by another build
+file may be intentional. This text scan cannot resolve generated names,
+evaluate conditional branches or detect every reference in a macro.
+
+### Check patch selection rules
+
+```sh
+python3 tools/ci/check-patch-policy.py
+```
+
+Run this after renaming or deleting patches or editing `router/patches/series.mk`.
+Only the patch catalogue and its Make rules are needed. The checker uses GNU
+Make to expand the rules for ARM and MIPS with IPv6 and KEYGEN on and off.
+It reports unmatched or repeated rules, conflicting platform assignments
+and unexpected differences between declared rules and selected files.
+
+GitHub Actions runs this check before applying patches. Both platform
+selections use the current checkout's catalogue. Run the package tests
+separately to verify that the patches apply to the actual sources.
+
+### Add a package patch
+
+1. Place an ordinary unified diff in `router/patches/<package>/`. Use paths
+   relative to `router/`, e.g. `dnsmasq/src/option.c` for `patch -p0`.
+2. Pick a numbered filename that puts the patch after its dependencies.
+   New patches are shared by default. Check `router/patches/series.mk` for
+   platform and feature rules.
+3. Run the package check in each affected checkout. It tests the selected
+   series in build order, reverses it in reverse order, then applies it again.
+   It compares the restored and reapplied trees with their earlier snapshots.
+
+| Result | What to do |
+| --- | --- |
+| `OK` | Build and test the affected firmware variants. |
+| `offset` | The context matched at a different line. Refresh the patch, even if the warning appeared only during reverse. |
+| `fuzz` or failed hunk | Inspect the changed context and patch order. Try the previous source revision as a base. |
+| `inactive on this platform` | The series was skipped. Check it in a checkout where it is active. |
+
+### Check all packages
+
+```sh
+python3 tools/ci/check-patches.py all
+```
+
+`--all` is an alias. Use either form on its own. The checker scans the
+immediate subdirectories of `router/patches/` in alphabetical order, including
+new, uncommitted patches. Leftover `.patch.tmp` files trigger an error.
+
+Run this in each checkout to cover both platforms. The usual `series.mk`
+rules and feature variants still apply. The summary counts packages once,
+even when several variants run. Inactive packages are counted separately.
+
+The scan continues after a package fails and lists failed names at the end.
+It exits with a nonzero status if any package failed or no series were found.
+To retry just the failures, pass their names instead of `all`.
+
+### Run a full check on GitHub
+
+Open **Actions → FreshTomato package patches → Run workflow**. Choose the
+branch and leave `package` set to `all`, or enter one directory name such as
+`dnsmasq`. Run each repository separately. The full scan downloads sources
+for all package directories and may take longer than a regular push check.
+
+From the checkout for the repository you want to test, you can also use
+the GitHub CLI. Replace `mips-master` with the branch you want to check.
+
+```sh
+gh workflow run patches.yml --ref mips-master -f package=all
+```
+
+The full run summary lists package counts, failed names and the number of
+offset warnings. One hunk can warn in multiple phases. Check the log for
+details. Warnings alone do not fail the job. Push and pull request runs
+continue to use the existing change-based selection.
+
+## Refresh patches after a source update
+
+Save the old revision **before** replacing the package sources. Run the
+following steps in the same shell.
+
+```sh
+old=$(git rev-parse HEAD)
+```
+
+Import the new upstream sources without applying any patches. Keep the existing
+patch files unchanged. Preview the changes first.
+
+```sh
+python3 tools/refresh-patches.py dnsmasq --base "$old"
+```
+
+With a base revision, the tool can repair small changes to outer context lines.
+It checks the result against a three-way merge for each affected file. Without
+`--base`, it requires exact context. If a match is ambiguous or a merge fails,
+inspect the reported hunk before continuing.
+
+Once the preview looks right, write the updated patch files and review them.
+
+```sh
+python3 tools/refresh-patches.py dnsmasq --base "$old" --write
+git diff -- 'release/*/router/patches/dnsmasq/*.patch'
+python3 tools/ci/check-patches.py dnsmasq
+```
+
+`--write` requires a clean package patch directory. It leaves the package
+sources and Git index alone. Commit the patch updates separately from the
+source import if you plan to transfer them to the other repository.
+
+## Transfer a patch commit from MIPS to ARM
+
+Start in the MIPS checkout. Update the target sources first. The selected
+commit must have one parent and change only `.patch` files for one package.
+Replace `HEAD` with a commit ID if needed.
+
+```sh
+target=../freshtomato-arm
+mail=$(mktemp)
+python3 tools/port-patches.py "$target" HEAD > "$mail"
+```
+
+The exporter checks the commit against the target and tests its active series
+on a temporary copy. It writes a Git mailbox to standard output. **Only after
+a successful export**, review and apply it in the same shell.
+
+```sh
+git apply --stat "$mail"
+git -C "$target" am --directory=release/src-rt-6.x.4708/router "$mail"
+```
+
+For ARM to MIPS, set `target=../freshtomato-mips` and use
+`--directory=release/src/router`. Avoid `--whitespace=fix` when importing
+patch files. Spaces in their context lines can be significant.
