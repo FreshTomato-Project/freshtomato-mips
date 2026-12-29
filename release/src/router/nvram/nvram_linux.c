@@ -1,4 +1,8 @@
 /*
+ * nvram_linux.c: Linux userspace access to NVRAM variables
+ */
+
+/*
  * NVRAM variable manipulation (Linux user mode half)
  *
  * Copyright 2005, Broadcom Corporation
