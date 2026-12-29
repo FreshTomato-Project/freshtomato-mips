@@ -8,6 +8,7 @@ Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
 | Check a new or renamed `TCONFIG_*` symbol | [check-platform-symbols.py](ci/check-platform-symbols.py) |
 | Compare ARM and MIPS | [compare-platforms.py](ci/compare-platforms.py) |
 | Check tomato.cgi form fields | [check-form-fields.py](ci/check-form-fields.py) |
+| Check factory defaults against httpd | [check-defaults.py](ci/check-defaults.py) |
 | Compare NVRAM names | [check-nvram.py](ci/check-nvram.py) |
 | Check BEGIN/END blocks | [check-blocks.py](ci/check-blocks.py) |
 | Check GUI calls against httpd | [check-asp.py](ci/check-asp.py) |
@@ -20,6 +21,54 @@ Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
 | Test a package patch series | [check-patches.py](ci/check-patches.py) |
 | Update patches after importing new sources | [refresh-patches.py](refresh-patches.py) |
 | Copy a patch-only commit between ARM and MIPS | [port-patches.py](port-patches.py) |
+
+## New C and ASP headers
+
+Use the [templates](../DEVELOPING.md) and run [check-file-headers.py](ci/check-file-headers.py)
+from the repository root. Stage new files first. The checker reads working tree contents.
+
+```sh
+python3 tools/ci/check-file-headers.py --base HEAD
+python3 tools/ci/check-file-headers.py --base "$(git merge-base HEAD origin/arm-master)"
+python3 tools/ci/check-file-headers.py --all
+python3 tools/ci/check-file-headers.py --all --summary
+python3 tools/ci/check-file-headers.py --all mdu
+python3 tools/ci/check-file-headers.py --all httpd shared --summary
+```
+
+Substitute your target branch for `origin/arm-master`. The first command checks local
+additions. The second includes committed additions on your branch. PRs check additions
+against the first parent of the test merge. Git-detected renames and edits are skipped.
+`--all` reports historical findings without failing on them.
+
+Use bare router directory names to limit an audit. The report lists matching
+files too. Add `--summary` to suppress file names. Counts distinguish standard
+headers, otherwise conforming headers with the short GPL notice used by MDU,
+C headers with documented origin but unconfirmed license, other opening
+comments (including SPDX notices) and files
+without a complete opening comment. A template difference does not establish
+that a license is missing. Preserve existing terms when updating headers.
+
+For historical C files, the audit recognises both of these lines in the
+opening comment when it detects no license notice:
+
+```c
+ * Original author: Jean-Yves Avenard (2011)
+ * Introduced in commit 8503cd40db11 (SNMP - wanuptime utility).
+```
+
+This category keeps the unresolved license visible without counting the
+missing GPL and copyright lines as template defects. Other checks still
+apply. Verify the source commit manually. The checker only recognises the
+format and cannot establish authorship, ownership or licensing.
+
+Filters and summaries are audit-only so PR checks always cover all modules.
+
+The checker covers userspace C under the router modules listed in `MODULES` and
+complete ASP pages under `www`. It recognises pages by a doctype, html, head or body
+tag at the start of a line. Review skipped fragments manually if in doubt.
+Maintain the directory exclusions for imported and generated code. For legitimate
+license exceptions, preserve the original notice and review the scope of the check.
 
 ## Run the checks locally
 
@@ -108,6 +157,35 @@ names, expressions and fields with conflicting server bounds can limit
 coverage. ASCII text is the baseline. JavaScript counts UTF-16 code
 units while httpd counts bytes after any text normalization.
 
+### Check factory defaults against httpd
+
+```sh
+python3 tools/ci/check-defaults.py
+python3 tools/ci/check-defaults.py --verbose
+python3 tools/ci/check-defaults.py --strict
+```
+
+Compare keys shared by `router_defaults` in `shared/defaults.c` and
+`nvset_list` in `httpd/tomato.c`. The scanner expands indexed blocks
+and checks literal strings against numeric ranges, byte lengths and
+IP address rules. It removes carriage returns for `V_TEXT`. Reports
+show names and source locations without printing default values.
+
+The legacy `wl_antdiv` default of `-1` is reported as a known exception
+only with `V_RANGE(0, 3)`. The MIPS form offers 3 for automatic selection
+and ARM omits the control. This exception makes no assumption about how
+a driver interprets the stored value.
+
+Use `--strict` to fail on unexpected nonempty mismatches. CI remains
+advisory. Empty defaults rejected by httpd are counted separately.
+Use `--verbose` to list them along with conflicting variants and
+unsupported expressions. Entries without constraints are counted only.
+
+Check the installed form and initialization code before changing a
+default. A page may fill in an empty value, omit a disabled control or
+send a different representation. This source check combines feature
+branches and does not model board overrides or run a factory reset.
+
 ### Compare NVRAM names
 
 ```sh
@@ -140,6 +218,25 @@ default, and web code may create its own properties.
 
 The GitHub Actions summary is advisory. Findings do not fail a build.
 Missing input trees, unrecognized main tables and script errors fail the job.
+
+### Review potentially unused NVRAM defaults
+
+```sh
+python3 tools/ci/check-nvram.py --orphans
+python3 tools/ci/check-nvram.py --orphans --verbose
+```
+
+Start with defaults that have no matching validator, direct read, write
+or web reference in the NVRAM audit. Look for whole names passed to
+helpers or macros in the same source files and available wlconf C sources.
+The CI summary lists review candidates and entries found only inside
+literal `#if 0` blocks. Verbose mode also lists the other groups.
+
+A token match can be incidental. Indexed names, WAN and LAN prefixes,
+wireless and SDK settings are grouped separately because other code can
+build their names dynamically or consume them in binaries. Review the
+device startup code, package patches and external consumers before
+removing anything. Missing references alone do not prove a key is unused.
 
 ### Check BEGIN/END blocks
 
