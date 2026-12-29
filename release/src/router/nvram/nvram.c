@@ -1,5 +1,7 @@
 /*
  * nvram.c: NVRAM command-line utility
+ *
+ * https://freshtomato.org/
  */
 
 /*
