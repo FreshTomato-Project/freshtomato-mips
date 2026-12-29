@@ -1,5 +1,14 @@
 <!DOCTYPE html>
 <!--
+	nas-usb.asp: USB support
+
+	Manage USB devices, storage mounts and related services.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
+	Added by Fedor in 2009 (freshtomato-mips b36b93c35e12).
+
 	Tomato GUI
 	USB Support - !!TB
 

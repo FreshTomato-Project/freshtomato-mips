@@ -1,4 +1,14 @@
 <!DOCTYPE html>
+<!--
+	reboot.asp: Router restart
+
+	Show restart progress while the router reboots.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
+	Included in Tomato 1.21 (freshtomato-mips d219bcc8c08e).
+-->
 <html lang="en-GB">
 <head>
 <meta http-equiv="content-type" content="text/html;charset=utf-8">

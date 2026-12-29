@@ -1,5 +1,14 @@
 <!DOCTYPE html>
 <!--
+	tools-shell.asp: System commands
+
+	Run shell commands on the router and read their output.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
+	Added by Fedor in 2009 (freshtomato-mips da5e6798a789).
+
 	Tomato GUI
 
 	For use with Tomato Firmware only.

@@ -1,4 +1,18 @@
 <!DOCTYPE html>
+<!--
+	about.asp: About FreshTomato
+
+	View firmware information and project credits.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
+	Tomato GUI
+	Copyright (C) 2006-2010 Jonathan Zarate
+	http://www.polarcloud.com/tomato/
+	For use with Tomato Firmware only.
+	No part of this file may be used without permission.
+-->
 <html lang="en-GB">
 <head>
 <meta http-equiv="content-type" content="text/html;charset=utf-8">

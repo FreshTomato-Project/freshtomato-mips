@@ -1,5 +1,15 @@
 <!DOCTYPE html>
 <!--
+	nas-ups.asp: UPS monitoring
+
+	Configure the UPS monitoring service and check power status.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
+	UPS GUI patch by @arrmo, integrated by Shibby in 2011.
+	Source: freshtomato-mips 6637cf34264a
+
 	Tomato GUI
 	For use with Tomato Firmware only.
 	No part of this file may be used without permission.

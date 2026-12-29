@@ -1,5 +1,14 @@
 <!DOCTYPE html>
 <!--
+	status-webmon.asp: Web monitoring
+
+	Review recorded domain visits and search requests.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
+	Added by Fedor in 2010 (freshtomato-mips b28c8a5b1684).
+
 	Tomato GUI
 
 	For use with Tomato Firmware only.

@@ -1,5 +1,12 @@
-<!DOCTYPE HTML PUBLIC '-//W3C//DTD HTML 4.0//EN'>
+<!DOCTYPE html>
 <!--
+	admin-sdhc.asp: SDHC and MMC storage
+
+	Configure the card interface and mount options.
+
+	FreshTomato GUI
+	https://freshtomato.org/
+
 	Tomato GUI
 	Copyright (C) 2006-2007 Jonathan Zarate
 	http://www.polarcloud.com/tomato/
@@ -8,7 +15,7 @@
 	MMC admin module by Augusto Bott
 	Modified by Tomasz Słodkowicz for SDHC/MMC driver v2.0.1
 -->
-<html>
+<html lang="en-GB">
 <head>
 <meta http-equiv="content-type" content="text/html;charset=utf-8">
 <meta name="robots" content="noindex,nofollow">
