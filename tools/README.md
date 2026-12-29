@@ -7,11 +7,16 @@ Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
 | --- | --- |
 | Check a new or renamed `TCONFIG_*` symbol | [check-platform-symbols.py](ci/check-platform-symbols.py) |
 | Compare ARM and MIPS | [compare-platforms.py](ci/compare-platforms.py) |
+| Check tomato.cgi form fields | [check-form-fields.py](ci/check-form-fields.py) |
+| Compare NVRAM names | [check-nvram.py](ci/check-nvram.py) |
 | Check BEGIN/END blocks | [check-blocks.py](ci/check-blocks.py) |
+| Check GUI calls against httpd | [check-asp.py](ci/check-asp.py) |
 | Check GUI JavaScript | [check-www.js](ci/check-www.js) |
 | Check shell syntax | [check-shell.py](ci/check-shell.py) |
 | Find unknown router symbols | [check-symbol-usage.py](ci/check-symbol-usage.py) |
 | Check package selection rules | [check-patch-policy.py](ci/check-patch-policy.py) |
+| Check local GUI links | [check-www-links.py](ci/check-www-links.py) |
+| Check GUI service commands | [check-services.py](ci/check-services.py) |
 | Test a package patch series | [check-patches.py](ci/check-patches.py) |
 | Update patches after importing new sources | [refresh-patches.py](refresh-patches.py) |
 | Copy a patch-only commit between ARM and MIPS | [port-patches.py](port-patches.py) |
@@ -56,6 +61,86 @@ that branch with arm-master. The daily report runs from ARM at 04:17 UTC.
 Review differences before porting changes. Shared patches can target
 different upstream source revisions.
 
+### Check tomato.cgi form fields
+
+```sh
+python3 tools/ci/check-form-fields.py
+python3 tools/ci/check-form-fields.py --verbose
+python3 tools/ci/check-form-fields.py --strict
+```
+
+Compare literal HTML control names and JavaScript field descriptors in
+ASP forms targeting `tomato.cgi` with `nvset_list` in `httpd/tomato.c`.
+The check expands indexed macros, recognizes wireless prefixes and
+includes password and access restriction fields from `save_variables()`.
+
+The scanner skips names starting with `_` or `f_`. Use `--verbose` to see
+page-specific exceptions and their purpose. Only names are reported.
+Review the submit handler before renaming a field. Names built at runtime,
+standalone scripts, disabled controls and feature guards are not evaluated.
+A match does not establish that a specific build saves the field.
+
+CI uses `--strict` and fails on unknown names. Omit it for a local report.
+Missing inputs or unrecognized main tables fail in both modes.
+
+### Compare GUI and httpd limits
+
+```sh
+python3 tools/ci/check-form-fields.py --limits
+python3 tools/ci/check-form-fields.py --limits --verbose
+python3 tools/ci/check-form-fields.py --limits --strict
+```
+
+The second form check reports literal GUI bounds that allow values
+outside the corresponding httpd interval. Use `--verbose` to include
+narrower GUI bounds. CI uses `--limits --strict` and fails on wider
+GUI bounds. Narrower bounds remain informational. Omit `--strict` for
+a local report or omit `--limits` to check field names separately.
+
+The scanner matches literal IDs in `v_range`, `v_port` and `v_length`
+calls to form controls. It reads the port interval from `tomato.js`.
+It compares explicit pairs of bounds and single-line text/password
+`maxlen` or HTML `maxlength` declarations. A maximum alone says nothing
+about the minimum. Numeric fields are compared by value, not digit count.
+
+Review each finding in the submit handler. Conditional checks, dynamic
+names, expressions and fields with conflicting server bounds can limit
+coverage. ASCII text is the baseline. JavaScript counts UTF-16 code
+units while httpd counts bytes after any text normalization.
+
+### Compare NVRAM names
+
+```sh
+python3 tools/ci/check-nvram.py
+python3 tools/ci/check-nvram.py --verbose
+```
+
+Compare defaults in `shared/defaults.c` and validation in `httpd/tomato.c`
+with common literal NVRAM calls in top-level C files and headers in `rc`,
+`shared` and `httpd`, plus ASP and JavaScript references in `www`.
+Also scan C and headers recursively in others, rom, mdu, cstats, rstats,
+mssl, nvram, nvram_arm, taskset, wanuptime and openvpn_plugin_auth_nvram
+where present. In others and rom, check literal nvram get/set/unset and
+NG/NS in shell scripts, including extensionless scripts and profile.
+Recognize literal web properties emitted by httpd/nvram.c separately.
+Infer the primary WAN spelling for prefix_nvram_* calls with a literal
+suffix and a prefix argument named `prefix` in rc/wan.c, ppp.c and dhcp.c.
+This heuristic does not establish which unit is active.
+
+The report shows possible duplicates within a table or macro, web-only
+names and close spellings. Use `--verbose` for all unmatched groups.
+Locations point to the first occurrence. No NVRAM values are printed.
+
+A star represents a macro index. Counts include all build variants.
+Opposite branches of the same conditional are excluded from duplicate
+pairs. The scanner works line by line and cannot resolve arbitrary macros,
+generated names or all comments. Check the call site and feature guards
+before changing anything. Hardware keys and runtime state often have no
+default, and web code may create its own properties.
+
+The GitHub Actions summary is advisory. Findings do not fail a build.
+Missing input trees, unrecognized main tables and script errors fail the job.
+
 ### Check BEGIN/END blocks
 
 ```sh
@@ -77,6 +162,29 @@ conditionals or prove that a rule runs in every intended profile.
 
 CI fails on structural errors. Use `--strict` to fail on warnings too.
 Run the GUI and shell syntax checks after changing filters.
+
+### Check GUI calls against httpd
+
+```sh
+python3 tools/ci/check-asp.py
+python3 tools/ci/check-asp.py --verbose
+```
+
+Compare calls in top-level www templates (.asp, .jsx and .svg) with
+the public names in `httpd/tomato.c` (aspapi). For example, `showlog`
+dispatches to `asp_showsyslog`. Tags in JavaScript comments still count.
+The check also recognizes literal `exec=name` requests to `update.cgi`
+and postData assignments on named TomatoRefresh objects in the same
+file, including standalone .js files.
+
+The scan combines feature variants before installation and skips literal
+`#if 0` blocks. It does not evaluate build profiles, resolve computed
+names, verify C implementations or check handler-specific arguments.
+Run check-www.js as well to check JavaScript after installation filters.
+
+Unknown names or malformed ASP calls fail CI (exit 1). Missing inputs
+or an unreadable registry stop the check (exit 2). Use `--verbose` to
+see names without literal GUI references. These may have other callers.
 
 ### Check GUI JavaScript
 
@@ -132,7 +240,10 @@ python3 tools/ci/check-symbol-usage.py --strict
 Compare literal `TCONFIG_*` names in preprocessor conditions and Make
 references with `router/config/config.in`. The scan covers the top-level
 Makefile and common.mak, router Makefile, patches/series.mk, rc, httpd,
-shared, www, mdu and openvpn_plugin_auth_nvram. In package patches it
+shared, www, mdu, openvpn_plugin_auth_nvram, others, rom, rstats, cstats,
+mssl, nvram, nvram_arm, taskset and wanuptime where present. In others
+and rom it also looks for `$TCONFIG_*` and `${TCONFIG_*}` references in
+.sh files, profile and scripts with a shebang. In package patches it
 checks added lines only. Locations refer to the patch file itself.
 
 Local runs report unknown names by default. FreshTomato checks uses
@@ -141,6 +252,44 @@ job summary even when the check fails. Check suggested spellings against
 the intended feature before editing. A symbol supplied by another build
 file may be intentional. This text scan cannot resolve generated names,
 evaluate conditional branches or detect every reference in a macro.
+
+### Check local GUI links
+
+```sh
+python3 tools/ci/check-www-links.py
+python3 tools/ci/check-www-links.py --strict
+```
+
+Look for missing local pages, scripts, stylesheets and images in top-level
+GUI files. The check reads literal attributes, `_nextpage` fields, CSS
+`url()` references and the navigation menu in `tomato.js`. It recognizes
+the `index.asp` alias and literal install renames in `www/Makefile`.
+
+CI runs with `--strict` and fails on unresolved links. Omit `--strict` for
+a local report. Missing inputs fail in both modes. Before changing a link,
+check whether the target is generated or served by httpd and whether the
+field is still used. This source-level check skips external URLs, nested
+paths and computed filenames. It does not evaluate feature guards or
+verify which files are present in a particular firmware image.
+
+### Check GUI service commands
+
+```sh
+python3 tools/ci/check-services.py
+python3 tools/ci/check-services.py --verbose
+```
+
+Compare literal `_service` commands in top-level GUI files with `svc_table`
+in `rc/services.h` and the actions in `rc/services.c`. An unknown service
+or action fails the check. For example, `dnsmasq-restat` should be
+`dnsmasq-restart`. Empty fields and the global restart marker `*` are valid.
+
+The check recognizes single-line inputs, assignments, simple ternaries,
+object fields and literal query parameters. Use `--verbose` to locate
+skipped assignments. Review computed names and multiline expressions by
+hand. The check considers all feature guards together and checks numeric
+suffixes against their minimum only. It does not validate modifiers,
+build-specific limits or the final string assembled at runtime.
 
 ### Check patch selection rules
 
@@ -270,3 +419,39 @@ git -C "$target" am --directory=release/src-rt-6.x.4708/router "$mail"
 For ARM to MIPS, set `target=../freshtomato-mips` and use
 `--directory=release/src/router`. Avoid `--whitespace=fix` when importing
 patch files. Spaces in their context lines can be significant.
+
+## CodeQL for workflows and tools
+
+The CodeQL workflow uses advanced setup. Leave default setup disabled.
+Separate jobs analyze Actions, Python and JavaScript/TypeScript in a sparse
+checkout of `.github/workflows`, `.github/actions` and `tools`. This does
+not cover firmware C sources, router pages or third-party packages.
+
+Pushes to arm-master, mips-master and mips-RT-AC and pull requests trigger
+analysis for changes under those GitHub directories or to Python (.py)
+and JavaScript (.js) files under tools. The weekly run uses the default
+branch. Run manually from the repository root with GitHub CLI:
+
+```sh
+gh workflow run codeql.yml
+gh run list --workflow codeql.yml --limit 5
+```
+
+Check all three jobs in Actions and review code scanning alerts in the
+repository security tab. A successful job can still produce alerts.
+
+### Router CodeQL
+
+The separate Router CodeQL workflow checks top-level C sources and headers
+in rc, httpd, shared, mdu, rstats, cstats, mssl, nvram, nvram_arm, taskset,
+wanuptime and openvpn_plugin_auth_nvram where present. The JavaScript job
+takes standalone www/*.js files except html5-qrcode.js, md5.js, qrcode.js,
+termlib_min.js and wireguard.js. Keep event filters and sparse checkout
+patterns in sync. Each job has a distinct router analysis category.
+
+Run `gh workflow run codeql-router.yml` for a manual check. Relevant pushes
+and pull requests also trigger the workflow, as does a weekly schedule.
+The summary counts input files on disk. Check CodeQL diagnostics for actual
+extraction coverage. Without a firmware build, missing SDK headers, generated
+files and feature defines can affect C analysis. Keep target builds and
+check-www.js for filtered pages and ASP/JSX templates.
