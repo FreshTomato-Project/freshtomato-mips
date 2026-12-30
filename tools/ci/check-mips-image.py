@@ -58,8 +58,12 @@ def main():
     layout = parser.add_mutually_exclusive_group(required=True)
     layout.add_argument("--mtd", type=Path, help="saved /proc/mtd from this device")
     layout.add_argument("--estimate", action="store_true", help="assume 256 KiB boot and 64 KiB NVRAM")
+    parser.add_argument("--min-free", type=int, default=0, metavar="BYTES",
+                        help="require this much room for additional TRX bytes")
     parser.add_argument("images", nargs="+", type=Path, help="raw TRX or supported Linksys image")
     args = parser.parse_args()
+    if args.min_free < 0:
+        parser.error("--min-free must be nonnegative")
     profile = MODELS[args.model]
     try:
         limit, erase = geometry(profile, args.mtd)
@@ -79,9 +83,11 @@ def main():
         aligned = ((size + erase - 1) // erase) * erase
         free = limit - aligned
         result = "OVER" if free < 0 else "LAST BLOCK" if free == 0 else "WITHIN"
+        if 0 <= limit - size < args.min_free:
+            result = "LOW SPACE"
         print(f"{result} {str(image)!r} trx={size} wrapper={wrapper} trailing={trailing} "
               f"headroom={limit - size:+d} rounded={aligned} blocks_free={free // erase:+d}")
-        if free < 0:
+        if free < 0 or limit - size < args.min_free:
             status = max(status, 1)
     return status
 
