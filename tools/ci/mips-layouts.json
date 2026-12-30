@@ -1,0 +1,7 @@
+{
+  "E3000":     {"magic": "61XN", "flash_mib": 8},
+  "E4200v1":   {"magic": "4200", "flash_mib": 8},
+  "E1000v2":   {"magic": "E100", "flash_mib": 4},
+  "E1000v2.1": {"magic": "E100", "flash_mib": 4},
+  "M10v2":     {"magic": "M010", "flash_mib": 4}
+}
