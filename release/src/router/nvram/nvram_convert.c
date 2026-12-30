@@ -1,3 +1,14 @@
+/*
+ * nvram_convert.c: NVRAM name conversion
+ *
+ * Map wl0_ifname to the legacy wl_ifname setting.
+ *
+ * Included in Tomato 1.21.
+ * Source: freshtomato-mips d219bcc8c08e
+ *
+ * https://freshtomato.org/
+ */
+
 #include <nvram_convert.h>
 
 #define WL(a)		"wl_"a

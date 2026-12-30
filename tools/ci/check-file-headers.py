@@ -60,6 +60,11 @@ def problems(path, text):
 
     lines = [line.strip() if page else line.strip().lstrip("*").strip()
              for line in header.splitlines() if line.strip(" \t*")]
+    yield from template_problems(path, lines, page)
+
+
+def template_problems(path, lines, page):
+    """Check the fields of a normalised source header."""
     if not lines or not re.fullmatch(re.escape(path.name) + r":\s+\S.*", lines[0]):
         yield "expected filename followed by ': ' and a short purpose"
     if not any(re.fullmatch(r"Copyright \(C\) \d{4}(?:-\d{4})?\s+\S.*", s) for s in lines):
@@ -127,8 +132,109 @@ def audit_label(path, text):
     return "nonstandard comment" if present else "no complete opening comment"
 
 
+# Audit labels describe text in the source, not a legal determination.
+CREDIT = "missing copyright year or holder"
+CATEGORIES = ("restricted use notice", "other license notice",
+              "vendor disclaimer, license unconfirmed",
+              "historical credit, license unconfirmed", "legacy C header",
+              "documented C origin, copyright unconfirmed",
+              "documented C origin, copyright and license unconfirmed")
+
+
+def opening_comments(text):
+    """Read consecutive C comments, stopping at code or an incomplete block."""
+    lines = []
+    pos = 0
+    while True:
+        while pos < len(text) and text[pos].isspace():
+            pos += 1
+        if text.startswith("/*", pos):
+            end = text.find("*/", pos + 2)
+            if end < 0:
+                return []
+            lines.extend(text[pos + 2:end].splitlines())
+            pos = end + 2
+        elif text.startswith("//", pos):
+            end = text.find("\n", pos)
+            if end < 0:
+                end = len(text)
+            lines.append(text[pos + 2:end])
+            pos = end
+        else:
+            return [s.strip().lstrip("*").strip() for s in lines if s.strip(" \t*")]
+
+
+def audit_c(path, text, errors):
+    """Recognise legacy notices while retaining independent template findings."""
+    lines = opening_comments(text)
+    if not lines:
+        return audit_label(path, text), errors
+    # Reuse the template checks across adjacent notices, including an SPDX line.
+    fields = lines[1:] if lines[0].startswith("SPDX-License-Identifier:") else lines
+    errors = list(template_problems(path, fields, False))
+    credit = re.compile(r"^(?:Portions,?\s+)?Copyright\s+(?:\(C\)\s*|©\s*)?"
+                        r"\d{4}(?:\s*[-,]\s*\d{4})*,?\s+\S.*", re.I)
+    credited = any(credit.fullmatch(s) or re.fullmatch(r"by \S.+ \(c\) \d{4}(?:-\d{4})?", s, re.I)
+                   for s in lines)
+    if credited and CREDIT in errors:
+        errors.remove(CREDIT)
+
+    notice = " ".join(lines)
+    label = "legacy C header"
+    if ("UNPUBLISHED PROPRIETARY SOURCE CODE" in notice
+            or re.search(r"No part of this (?:file|program).{1,100}without .{0,50}permission", notice)):
+        label = "restricted use notice"
+    elif (any(re.fullmatch(r"SPDX-License-Identifier:\s+[A-Za-z0-9][A-Za-z0-9.+-]*", s) for s in lines)
+          or "Permission to use, copy, modify, and/or distribute" in notice
+          or "Redistribution and use in source and binary forms" in notice
+          or ("GNU General Public License" in notice and "version 2" in notice
+              and "any later version" not in notice and "WITHOUT ANY WARRANTY" in notice)
+          or ("GNU General Public License, v2, as published" in notice and "WITHOUT ANY WARRANTY" in notice)):
+        label = "other license notice"
+    elif credited and "BROADCOM GRANTS NO WARRANTIES" in notice:
+        label = "vendor disclaimer, license unconfirmed"
+    elif (credited and GPL_NOTICE in errors and not re.search(r"\bGPL\b|licen[cs]e|SPDX", notice, re.I)
+          and ("Tomato Firmware" in lines or
+               (path.parts[-2:] == ("nvram", "nvram.c") and "NVRAM Utility" in lines
+                and "Copyright (C) 2006-2009 Jonathan Zarate" in lines) or
+               any(s.startswith("Fixes/updates (C)") for s in lines))):
+        label = "historical credit, license unconfirmed"
+    if label != "legacy C header" and GPL_NOTICE in errors:
+        errors.remove(GPL_NOTICE)
+    # Historical sources may document a change or import without naming a rights holder.
+    # Require both a provenance statement and its adjacent repository reference.
+    if label == "legacy C header" and CREDIT in errors:
+        for previous, current in zip(lines, lines[1:]):
+            if not re.fullmatch(r"Source: freshtomato-mips [0-9a-f]{12}|ARM: [0-9a-f]{12}  MIPS: [0-9a-f]{12}", current):
+                continue
+            if not (previous == "Included in Tomato 1.21." or
+                    re.search(r"\b(?:by|split) .+\b(?:19|20)\d{2}\b", previous)):
+                continue
+            if GPL_NOTICE in errors:
+                if re.search(r"licen[cs]e|\b(?:GPL|SPDX|MIT|BSD)\b|all rights reserved|permission", notice, re.I):
+                    continue
+                errors.remove(GPL_NOTICE)
+                label = "documented C origin, copyright and license unconfirmed"
+            else:
+                label = "documented C origin, copyright unconfirmed"
+            errors.remove(CREDIT)
+            break
+    return label, errors
+
+
 def show_origin(path):
     """Report Git evidence for one file without assigning ownership."""
+    direct = ["git", "--literal-pathspecs", "log", "--no-follow", "--no-renames",
+              "--diff-filter=A", "-1", "--format=%H%x00%as%x00%an%x00%B", "HEAD", "--", str(path)]
+    entry = subprocess.check_output(direct, cwd=ROOT).decode("utf-8", "replace")
+    addition = None
+    if entry:
+        addition, day, who, body = entry.split("\0", 3)
+        print(f"  Path added {day} by {who!r} in {addition} at {str(path)!r}")
+        print(f"  Message: {body.strip()!r}")
+    else:
+        print("  No direct addition found for this path in HEAD history.")
+
     command = ["git", "--literal-pathspecs", "log", "--follow", "--find-renames",
                "--diff-filter=AR", "--name-status", "-z", "--format=%H%x00%as%x00%an%x00%B",
                "HEAD", "--", str(path)]
@@ -143,23 +249,28 @@ def show_origin(path):
             target = next(fields)
             print(f"  Rename {commit[:12]}: {name!r} -> {target!r}")
         elif status == "A":
-            print(f"  Added {date} by {author!r} in {commit} at {name!r}")
+            if commit == addition and name == str(path):
+                return
+            print(f"  Followed history: added {date} by {author!r} in {commit} at {name!r}")
             print(f"  Message: {message.strip()!r}")
             return
-    print("  No addition found in the available HEAD history.")
+    print("  No addition found in followed history.")
 
 
 def main():
-    """Select tracked files and return failure only for new header violations."""
+    """Select tracked files and optionally enforce the full audit."""
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--all", action="store_true", help="report tracked files without failing on findings")
+    mode.add_argument("--all", action="store_true", help="audit tracked files (informational by default)")
     mode.add_argument("--base", help="check additions since this commit, including staged files")
+    parser.add_argument("--enforce", action="store_true", help="fail on findings or an empty audit (use with --all)")
     parser.add_argument("--summary", action="store_true", help="only show audit totals")
     parser.add_argument("--origins", action="store_true",
-                        help="show Git history for missing copyright notices (use --all)")
+                        help="show Git history for missing copyright notices or malformed headers (use --all)")
     parser.add_argument("modules", nargs="*", help="router directories to audit, e.g. rc shared")
     args = parser.parse_args()
+    if args.enforce and (not args.all or args.origins):
+        parser.error("--enforce requires --all without --origins")
     if args.origins:
         if not args.all or args.summary:
             parser.error("--origins requires --all without --summary")
@@ -204,13 +315,16 @@ def main():
             elif path.suffix == ".asp" and missing_credit and documented_asp_origin(text):
                 label = "documented ASP origin, copyright unconfirmed"
                 errors.remove("missing copyright year or holder")
+            elif path.suffix == ".c" and errors:
+                label, errors = audit_c(path, text, errors)
+                missing_credit = CREDIT in errors
             labels[label] += 1
             reasons.update(errors)
             if args.origins:
-                if missing_credit:
+                if missing_credit or "missing or malformed opening comment" in errors:
                     print(f"File: {str(path)!r}")
                     show_origin(path)
-            elif not args.summary:
+            elif not args.summary and (errors or not args.enforce):
                 detail = " (" + ", ".join(errors) + ")" if errors else ""
                 print("{}: {}{}".format(label, ascii(str(path)), detail))
         elif errors:
@@ -220,14 +334,17 @@ def main():
     if args.all:
         for label in ("standard", "legacy GPL notice", "documented origin, license unconfirmed",
                       "documented ASP origin, copyright unconfirmed",
-                      "nonstandard comment", "no complete opening comment"):
+                      *CATEGORIES, "nonstandard comment", "no complete opening comment"):
             print("{:5}  {}".format(labels[label], label))
         if reasons:
             print("Template differences (may overlap):")
             for reason, count in reasons.most_common():
                 print("{:5}  {}".format(count, reason))
     print("{} checked, {} with findings, {} ASP fragments skipped".format(checked, failed, fragments))
-    return int(bool(failed) and not args.all)
+    if args.enforce and not checked:
+        print("Error: no eligible files found")
+        return 1
+    return int(bool(failed) and (not args.all or args.enforce))
 
 
 if __name__ == "__main__":
