@@ -5,6 +5,7 @@ Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
 
 | I want to… | Tool |
 | --- | --- |
+| Preview the PR review summary | [review-pr.py](ci/review-pr.py) |
 | Check a new or renamed `TCONFIG_*` symbol | [check-platform-symbols.py](ci/check-platform-symbols.py) |
 | Compare ARM and MIPS | [compare-platforms.py](ci/compare-platforms.py) |
 | Check tomato.cgi form fields | [check-form-fields.py](ci/check-form-fields.py) |
@@ -21,6 +22,28 @@ Git, GNU Make and GNU patch. No router toolchain is needed for these checks.
 | Test a package patch series | [check-patches.py](ci/check-patches.py) |
 | Update patches after importing new sources | [refresh-patches.py](refresh-patches.py) |
 | Copy a patch-only commit between ARM and MIPS | [port-patches.py](port-patches.py) |
+
+## Preview a pull request
+
+Use the merge base of your target branch. Substitute `origin/mips-master` or
+`origin/mips-RT-AC` for MIPS.
+
+```sh
+python3 tools/ci/review-pr.py --base "$(git merge-base HEAD origin/arm-master)"
+python3 tools/ci/tests/test_review_pr.py
+```
+
+The report includes committed, staged and unstaged changes to tracked files.
+Stage new files to include them. Moves count as a deletion and an addition.
+The FreshTomato file headers workflow uses the first parent of the PR test
+merge and writes the report to the Actions run summary. No PR comment is posted.
+
+Suggestions come from paths. They cannot tell whether a feature actually works.
+Review possible build products, local configuration and patch leftovers before
+merging. A vendor object may be intentional. Git checks added lines for whitespace
+and conflict markers in maintained code and tooling, excluding Markdown and
+patch payloads. Each list shows up to 12 items. Use `git diff --check BASE`
+to inspect the full diff against your chosen base. Review hints are advisory.
 
 ## Compare firmware sizes
 
@@ -82,7 +105,9 @@ python3 tools/ci/check-file-headers.py --all httpd shared --summary
 Substitute your target branch for `origin/arm-master`. The first command checks local
 additions. The second includes committed additions on your branch. PRs check additions
 against the first parent of the test merge. Git-detected renames and edits are skipped.
-`--all` reports historical findings without failing on them.
+`--all` reports historical findings without failing on them. In CI,
+`--all --enforce` fails on findings or an empty
+selection. CI uses it alongside the stricter check for new files.
 
 Use bare router directory names to limit an audit. The report lists matching
 files too. Add `--summary` to suppress file names. Counts distinguish standard
@@ -165,6 +190,35 @@ that branch with arm-master. The daily report runs from ARM at 04:17 UTC.
 Review differences before porting changes. Shared patches can target
 different upstream source revisions.
 
+### Review companion changes
+
+From a feature branch targeting ARM, compare committed changes to a local
+MIPS checkout. Update the peer checkout first and verify its branch.
+
+```sh
+python3 tools/ci/compare-platforms.py ../freshtomato-mips --pr-base "$(git merge-base HEAD origin/arm-master)"
+python3 tools/ci/tests/test_pr_platforms.py
+```
+
+This advisory mode also accepts two MIPS checkouts. It extends the usual
+scope to maintained router modules, router/Makefile, config/config.in and
+config_base. It ignores uncommitted edits and treats moves as delete plus
+add. It compares paths, Git modes and object IDs, without building firmware.
+
+**FreshTomato companion changes** compares a PR test merge to its first
+parent and checks both other public branch tips. A manual run checks the
+selected branch's last commit against its first parent. Open the Actions
+summary and check the commit IDs. Branch tips can change between runs.
+
+- **Check matching change/deletion** means the peer matches the old file.
+  Review these first. A platform-specific change can be intentional.
+- **Already aligned** includes files absent on both sides after deletion.
+- Prior differences and missing paths need separate review. Check upstream
+  package versions before porting a patch.
+
+Each group shows up to 20 paths. Aligned files are counted only. Differences
+do not fail CI. A fetch warning means the comparison is incomplete.
+
 ### Check tomato.cgi form fields
 
 ```sh
@@ -240,6 +294,36 @@ Check the installed form and initialization code before changing a
 default. A page may fill in an empty value, omit a disabled control or
 send a different representation. This source check combines feature
 branches and does not model board overrides or run a factory reset.
+
+### Review NVRAM changes
+
+Run from the repository root after committing your changes.
+
+```sh
+python3 tools/ci/review-nvram.py --base HEAD^1
+python3 tools/ci/review-nvram.py --base "$(git merge-base HEAD origin/arm-master)"
+python3 tools/ci/tests/test_review_nvram.py
+```
+
+Use the appropriate MIPS target branch when applicable. The NVRAM audit
+summary uses the first parent of the test merge on PRs and the first parent
+of the selected tip on manual runs. Findings are advisory. A failed parse
+requires inspection. Push checks keep their existing scope.
+
+The report compares sets of source expressions per table and key in
+shared/defaults.c. It reuses the indexed block parser from check-defaults.py.
+Removed keys refer to base lines. Other locations refer to HEAD. Macro rows
+can share a line number. No values are displayed.
+
+Literal migrate_nv calls in rc/format.c are evidence to review, including
+pre-existing calls. A possible rename requires similar names, matching
+numeric indices, identical expressions and an unambiguous pairing in one
+table. Large comparisons skip guesses. Check generated migrations manually.
+
+This is a source comparison. Conditional branches are pooled, so guard-only
+changes or swapped variants may be missed. Changes in external macros,
+runtime keys and arbitrary C initializers are outside its scope. Test upgrades
+with saved settings, reboot and verify factory defaults separately.
 
 ### Compare NVRAM names
 
